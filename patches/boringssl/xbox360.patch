@@ -1,0 +1,1012 @@
+--- a/crypto/asn1/time_support.c
++++ b/crypto/asn1/time_support.c
+@@ -67,7 +67,7 @@
+ #define SECS_PER_DAY (24 * 60 * 60)
+ 
+ struct tm *OPENSSL_gmtime(const time_t *time, struct tm *result) {
+-#if defined(OPENSSL_WINDOWS)
++#if defined(OPENSSL_WINDOWS) || defined(OPENSSL_XBOX360)
+   if (gmtime_s(result, time)) {
+     return NULL;
+   }
+--- a/crypto/bio/socket.c
++++ b/crypto/bio/socket.c
+@@ -62,7 +62,14 @@
+ #include <fcntl.h>
+ #include <string.h>
+ 
+-#if !defined(OPENSSL_WINDOWS)
++#if defined(OPENSSL_XBOX360)
++#include "socket_bridge.h"
++#define recv xc_bssl_recv
++#define send xc_bssl_send
++#define closesocket xc_bssl_close
++#define bio_clear_socket_error xc_bssl_clear_socket_error
++#define bio_fd_should_retry xc_bssl_socket_retry
++#elif !defined(OPENSSL_WINDOWS)
+ #include <unistd.h>
+ #else
+ OPENSSL_MSVC_PRAGMA(warning(push, 3))
+@@ -72,10 +79,12 @@
+ OPENSSL_MSVC_PRAGMA(comment(lib, "Ws2_32.lib"))
+ #endif
+ 
++#if !defined(OPENSSL_XBOX360)
+ #include "internal.h"
+-
+-
+-#if !defined(OPENSSL_WINDOWS)
++#endif
++
++
++#if !defined(OPENSSL_WINDOWS) && !defined(OPENSSL_XBOX360)
+ static int closesocket(int sock) {
+   return close(sock);
+ }
+@@ -112,7 +121,7 @@
+   }
+ 
+   bio_clear_socket_error();
+-#if defined(OPENSSL_WINDOWS)
++#if defined(OPENSSL_WINDOWS) || defined(OPENSSL_XBOX360)
+   ret = recv(b->num, out, outl, 0);
+ #else
+   ret = read(b->num, out, outl);
+@@ -130,7 +139,7 @@
+   int ret;
+ 
+   bio_clear_socket_error();
+-#if defined(OPENSSL_WINDOWS)
++#if defined(OPENSSL_WINDOWS) || defined(OPENSSL_XBOX360)
+   ret = send(b->num, in, inl, 0);
+ #else
+   ret = write(b->num, in, inl);
+--- a/crypto/bytestring/cbs.c
++++ b/crypto/bytestring/cbs.c
+@@ -16,7 +16,11 @@
+ #include <openssl/bytestring.h>
+ 
+ #include <assert.h>
++#if defined(OPENSSL_XBOX360)
++#include "xbox360_intformats.h"
++#else
+ #include <inttypes.h>
++#endif
+ #include <string.h>
+ 
+ #include "internal.h"
+--- a/crypto/chacha/chacha.c
++++ b/crypto/chacha/chacha.c
+@@ -45,9 +45,9 @@
+ void CRYPTO_hchacha20(uint8_t out[32], const uint8_t key[32],
+                       const uint8_t nonce[16]) {
+   uint32_t x[16];
+-  OPENSSL_memcpy(x, sigma, sizeof(sigma));
+-  OPENSSL_memcpy(&x[4], key, 32);
+-  OPENSSL_memcpy(&x[12], nonce, 16);
++  for (unsigned i = 0; i < 4; ++i) x[i] = U8TO32_LITTLE(sigma + 4*i);
++  for (unsigned i = 0; i < 8; ++i) x[4+i] = U8TO32_LITTLE(key + 4*i);
++  for (unsigned i = 0; i < 4; ++i) x[12+i] = U8TO32_LITTLE(nonce + 4*i);
+ 
+   for (size_t i = 0; i < 20; i += 2) {
+     QUARTERROUND(0, 4, 8, 12)
+@@ -60,8 +60,10 @@
+     QUARTERROUND(3, 4, 9, 14)
+   }
+ 
+-  OPENSSL_memcpy(out, &x[0], sizeof(uint32_t) * 4);
+-  OPENSSL_memcpy(&out[16], &x[12], sizeof(uint32_t) * 4);
++  for (unsigned i = 0; i < 8; ++i) {
++    uint32_t word = x[i < 4 ? i : i + 8];
++    for (unsigned j = 0; j < 4; ++j) out[4*i+j] = (uint8_t)(word >> (8*j));
++  }
+ }
+ 
+ #if defined(CHACHA20_ASM)
+--- a/crypto/err/err.c
++++ b/crypto/err/err.c
+@@ -110,7 +110,11 @@
+ 
+ #include <assert.h>
+ #include <errno.h>
++#if defined(OPENSSL_XBOX360)
++#include "xbox360_intformats.h"
++#else
+ #include <inttypes.h>
++#endif
+ #include <string.h>
+ 
+ #if defined(OPENSSL_WINDOWS)
+--- a/crypto/fipsmodule/aes/aes_nohw.c
++++ b/crypto/fipsmodule/aes/aes_nohw.c
+@@ -18,6 +18,25 @@
+ #include <string.h>
+ 
+ #include "../../internal.h"
++
++#ifndef XC_NATIVE_BE_HELPERS
++#define XC_NATIVE_BE_HELPERS
++static inline uint32_t xc_native_be32(uint32_t v) {
++#if defined(OPENSSL_XBOX360)
++  return v;
++#else
++  return CRYPTO_bswap4(v);
++#endif
++}
++static inline uint64_t xc_native_be64(uint64_t v) {
++#if defined(OPENSSL_XBOX360)
++  return v;
++#else
++  return CRYPTO_bswap8(v);
++#endif
++}
++#endif  // XC_NATIVE_BE_HELPERS
++
+ 
+ #if defined(OPENSSL_SSE2)
+ #include <emmintrin.h>
+@@ -344,7 +363,14 @@
+ 
+ static inline void aes_nohw_compact_block(aes_word_t out[AES_NOHW_BLOCK_WORDS],
+                                           const uint8_t in[16]) {
++#if defined(OPENSSL_SSE2)
+   memcpy(out, in, 16);
++#else
++  for (unsigned i=0;i<AES_NOHW_BLOCK_WORDS;++i) {
++    out[i]=0;
++    for (unsigned j=0;j<sizeof(aes_word_t);++j) out[i] |= (aes_word_t)in[i*sizeof(aes_word_t)+j] << (8*j);
++  }
++#endif
+ #if defined(OPENSSL_SSE2)
+   // No conversions needed.
+ #elif defined(OPENSSL_64_BIT)
+@@ -380,8 +406,10 @@
+       aes_nohw_uncompact_word((a0 & UINT64_C(0x00000000ffffffff)) | (a1 << 32));
+   uint64_t b1 =
+       aes_nohw_uncompact_word((a1 & UINT64_C(0xffffffff00000000)) | (a0 >> 32));
+-  memcpy(out, &b0, 8);
+-  memcpy(out + 8, &b1, 8);
++  for (unsigned j=0;j<8;++j) {
++    out[0+j]=(uint8_t)(b0 >> (8*j));
++    out[8+j]=(uint8_t)(b1 >> (8*j));
++  }
+ #else
+   uint32_t a0 = in[0];
+   uint32_t a1 = in[1];
+@@ -402,10 +430,12 @@
+   b1 = aes_nohw_uncompact_word(b1);
+   b2 = aes_nohw_uncompact_word(b2);
+   b3 = aes_nohw_uncompact_word(b3);
+-  memcpy(out, &b0, 4);
+-  memcpy(out + 4, &b1, 4);
+-  memcpy(out + 8, &b2, 4);
+-  memcpy(out + 12, &b3, 4);
++  for (unsigned j=0;j<4;++j) {
++    out[0+j]=(uint8_t)(b0 >> (8*j));
++    out[4+j]=(uint8_t)(b1 >> (8*j));
++    out[8+j]=(uint8_t)(b2 >> (8*j));
++    out[12+j]=(uint8_t)(b3 >> (8*j));
++  }
+ #endif
+ }
+ 
+@@ -1189,11 +1219,11 @@
+     memcpy(ivs.u8 + 16 * i, ivec, 16);
+   }
+ 
+-  uint32_t ctr = CRYPTO_bswap4(ivs.u32[3]);
++  uint32_t ctr = xc_native_be32(ivs.u32[3]);
+   for (;;) {
+     // Update counters.
+     for (size_t i = 0; i < AES_NOHW_BATCH_SIZE; i++) {
+-      ivs.u32[4 * i + 3] = CRYPTO_bswap4(ctr + i);
++      ivs.u32[4 * i + 3] = xc_native_be32(ctr + i);
+     }
+ 
+     size_t todo = blocks >= AES_NOHW_BATCH_SIZE ? AES_NOHW_BATCH_SIZE : blocks;
+--- a/crypto/fipsmodule/bn/bytes.c
++++ b/crypto/fipsmodule/bn/bytes.c
+@@ -133,12 +133,11 @@
+   }
+   ret->width = num_words;
+ 
+-  // Make sure the top bytes will be zeroed.
+-  ret->d[num_words - 1] = 0;
+-
+-  // We only support little-endian platforms, so we can simply memcpy the
+-  // internal representation.
+-  OPENSSL_memcpy(ret->d, in, len);
++  OPENSSL_memset(ret->d, 0, num_words * BN_BYTES);
++  for (size_t i = 0; i < len; ++i)
++    ret->d[i / BN_BYTES] |= (BN_ULONG)in[i] << (8 * (i % BN_BYTES));
++  ret->neg = 0;
++
+   return ret;
+ }
+ 
+@@ -154,50 +153,27 @@
+   return n;
+ }
+ 
+-static int fits_in_bytes(const uint8_t *bytes, size_t num_bytes, size_t len) {
++// Logical least-significant byte, independent of host byte order.
++static uint8_t bn_logical_byte(const BIGNUM *in, size_t i) {
++  return (uint8_t)(in->d[i / BN_BYTES] >> (8 * (i % BN_BYTES)));
++}
++static int fits_in_bytes(const BIGNUM *in, size_t num_bytes, size_t len) {
+   uint8_t mask = 0;
+-  for (size_t i = len; i < num_bytes; i++) {
+-    mask |= bytes[i];
+-  }
++  for (size_t i = len; i < num_bytes; ++i) mask |= bn_logical_byte(in, i);
+   return mask == 0;
+ }
+-
++static int bn_write_padded(uint8_t *out, size_t len, const BIGNUM *in, int be) {
++  size_t n = in->width * BN_BYTES;
++  if (len < n) { if (!fits_in_bytes(in, n, len)) return 0; n = len; }
++  OPENSSL_memset(out, 0, len);
++  for (size_t i = 0; i < n; ++i) out[be ? len-i-1 : i] = bn_logical_byte(in, i);
++  return 1;
++}
+ int BN_bn2le_padded(uint8_t *out, size_t len, const BIGNUM *in) {
+-  const uint8_t *bytes = (const uint8_t *)in->d;
+-  size_t num_bytes = in->width * BN_BYTES;
+-  if (len < num_bytes) {
+-    if (!fits_in_bytes(bytes, num_bytes, len)) {
+-      return 0;
+-    }
+-    num_bytes = len;
+-  }
+-
+-  // We only support little-endian platforms, so we can simply memcpy into the
+-  // internal representation.
+-  OPENSSL_memcpy(out, bytes, num_bytes);
+-  // Pad out the rest of the buffer with zeroes.
+-  OPENSSL_memset(out + num_bytes, 0, len - num_bytes);
+-  return 1;
+-}
+-
++  return bn_write_padded(out, len, in, 0);
++}
+ int BN_bn2bin_padded(uint8_t *out, size_t len, const BIGNUM *in) {
+-  const uint8_t *bytes = (const uint8_t *)in->d;
+-  size_t num_bytes = in->width * BN_BYTES;
+-  if (len < num_bytes) {
+-    if (!fits_in_bytes(bytes, num_bytes, len)) {
+-      return 0;
+-    }
+-    num_bytes = len;
+-  }
+-
+-  // We only support little-endian platforms, so we can simply write the buffer
+-  // in reverse.
+-  for (size_t i = 0; i < num_bytes; i++) {
+-    out[len - i - 1] = bytes[i];
+-  }
+-  // Pad out the rest of the buffer with zeroes.
+-  OPENSSL_memset(out, 0, len - num_bytes);
+-  return 1;
++  return bn_write_padded(out, len, in, 1);
+ }
+ 
+ BN_ULONG BN_get_word(const BIGNUM *bn) {
+--- a/crypto/fipsmodule/ec/ec.c
++++ b/crypto/fipsmodule/ec/ec.c
+@@ -246,7 +246,9 @@
+   out->curves[2].param_len = 32;
+   out->curves[2].params = kP256Params;
+   out->curves[2].method =
+-#if !defined(OPENSSL_NO_ASM) && defined(OPENSSL_X86_64) && \
++#if defined(OPENSSL_XBOX360) || defined(XC_P256_PORTABLE_TEST)
++      EC_GFp_mont_method();
++#elif !defined(OPENSSL_NO_ASM) && defined(OPENSSL_X86_64) && \
+     !defined(OPENSSL_SMALL)
+       EC_GFp_nistz256_method();
+ #else
+@@ -1034,12 +1036,14 @@
+ 
+   if (out_x != NULL) {
+     for (size_t i = 0; i < len; i++) {
+-      out_x[i] = x.bytes[len - i - 1];
++      size_t j = len - i - 1;
++      out_x[i] = (uint8_t)(x.words[j / sizeof(BN_ULONG)] >> (8 * (j % sizeof(BN_ULONG))));
+     }
+   }
+   if (out_y != NULL) {
+     for (size_t i = 0; i < len; i++) {
+-      out_y[i] = y.bytes[len - i - 1];
++      size_t j = len - i - 1;
++      out_y[i] = (uint8_t)(y.words[j / sizeof(BN_ULONG)] >> (8 * (j % sizeof(BN_ULONG))));
+     }
+   }
+   *out_len = len;
+--- a/crypto/fipsmodule/ec/scalar.c
++++ b/crypto/fipsmodule/ec/scalar.c
+@@ -55,7 +55,7 @@
+                         const EC_SCALAR *in) {
+   size_t len = BN_num_bytes(&group->order);
+   for (size_t i = 0; i < len; i++) {
+-    out[len - i - 1] = in->bytes[i];
++    out[len - i - 1] = (uint8_t)(in->words[i / sizeof(BN_ULONG)] >> (8 * (i % sizeof(BN_ULONG))));
+   }
+   *out_len = len;
+ }
+@@ -70,7 +70,7 @@
+   OPENSSL_memset(out, 0, sizeof(EC_SCALAR));
+ 
+   for (size_t i = 0; i < len; i++) {
+-    out->bytes[i] = in[len - i - 1];
++    out->words[i / sizeof(BN_ULONG)] |= (BN_ULONG)in[len - i - 1] << (8 * (i % sizeof(BN_ULONG)));
+   }
+ 
+   if (!bn_less_than_words(out->words, group->order.d, group->order.width)) {
+--- a/crypto/fipsmodule/ecdsa/ecdsa.c
++++ b/crypto/fipsmodule/ecdsa/ecdsa.c
+@@ -80,7 +80,7 @@
+   }
+   OPENSSL_memset(out, 0, sizeof(EC_SCALAR));
+   for (size_t i = 0; i < digest_len; i++) {
+-    out->bytes[i] = digest[digest_len - 1 - i];
++    out->words[i / sizeof(BN_ULONG)] |= (BN_ULONG)digest[digest_len - 1 - i] << (8 * (i % sizeof(BN_ULONG)));
+   }
+ 
+   // If it is still too long, truncate remaining bits with a shift.
+--- a/crypto/fipsmodule/modes/gcm.c
++++ b/crypto/fipsmodule/modes/gcm.c
+@@ -55,6 +55,25 @@
+ #include <openssl/cpu.h>
+ 
+ #include "internal.h"
++
++#ifndef XC_NATIVE_BE_HELPERS
++#define XC_NATIVE_BE_HELPERS
++static inline uint32_t xc_native_be32(uint32_t v) {
++#if defined(OPENSSL_XBOX360)
++  return v;
++#else
++  return CRYPTO_bswap4(v);
++#endif
++}
++static inline uint64_t xc_native_be64(uint64_t v) {
++#if defined(OPENSSL_XBOX360)
++  return v;
++#else
++  return CRYPTO_bswap8(v);
++#endif
++}
++#endif  // XC_NATIVE_BE_HELPERS
++
+ #include "../../internal.h"
+ 
+ 
+@@ -146,8 +165,8 @@
+   OPENSSL_memcpy(H.c, gcm_key, 16);
+ 
+   // H is stored in host byte order
+-  H.u[0] = CRYPTO_bswap8(H.u[0]);
+-  H.u[1] = CRYPTO_bswap8(H.u[1]);
++  H.u[0] = xc_native_be64(H.u[0]);
++  H.u[1] = xc_native_be64(H.u[1]);
+ 
+   OPENSSL_memcpy(out_key, H.c, 16);
+ 
+@@ -267,15 +286,15 @@
+       GCM_MUL(ctx, Yi);
+     }
+     len0 <<= 3;
+-    ctx->Yi.u[1] ^= CRYPTO_bswap8(len0);
++    ctx->Yi.u[1] ^= xc_native_be64(len0);
+ 
+     GCM_MUL(ctx, Yi);
+-    ctr = CRYPTO_bswap4(ctx->Yi.d[3]);
++    ctr = xc_native_be32(ctx->Yi.d[3]);
+   }
+ 
+   (*ctx->gcm_key.block)(ctx->Yi.c, ctx->EK0.c, key);
+   ++ctr;
+-  ctx->Yi.d[3] = CRYPTO_bswap4(ctr);
++  ctx->Yi.d[3] = xc_native_be32(ctr);
+ }
+ 
+ int CRYPTO_gcm128_aad(GCM128_CONTEXT *ctx, const uint8_t *aad, size_t len) {
+@@ -369,14 +388,14 @@
+     }
+   }
+ 
+-  uint32_t ctr = CRYPTO_bswap4(ctx->Yi.d[3]);
++  uint32_t ctr = xc_native_be32(ctx->Yi.d[3]);
+   while (len >= GHASH_CHUNK) {
+     size_t j = GHASH_CHUNK;
+ 
+     while (j) {
+       (*block)(ctx->Yi.c, ctx->EKi.c, key);
+       ++ctr;
+-      ctx->Yi.d[3] = CRYPTO_bswap4(ctr);
++      ctx->Yi.d[3] = xc_native_be32(ctr);
+       for (size_t i = 0; i < 16; i += sizeof(size_t)) {
+         store_word_le(out + i,
+                       load_word_le(in + i) ^ ctx->EKi.t[i / sizeof(size_t)]);
+@@ -393,7 +412,7 @@
+     while (len >= 16) {
+       (*block)(ctx->Yi.c, ctx->EKi.c, key);
+       ++ctr;
+-      ctx->Yi.d[3] = CRYPTO_bswap4(ctr);
++      ctx->Yi.d[3] = xc_native_be32(ctr);
+       for (size_t i = 0; i < 16; i += sizeof(size_t)) {
+         store_word_le(out + i,
+                       load_word_le(in + i) ^ ctx->EKi.t[i / sizeof(size_t)]);
+@@ -407,7 +426,7 @@
+   if (len) {
+     (*block)(ctx->Yi.c, ctx->EKi.c, key);
+     ++ctr;
+-    ctx->Yi.d[3] = CRYPTO_bswap4(ctr);
++    ctx->Yi.d[3] = xc_native_be32(ctr);
+     while (len--) {
+       ctx->Xi.c[n] ^= out[n] = in[n] ^ ctx->EKi.c[n];
+       ++n;
+@@ -459,7 +478,7 @@
+     }
+   }
+ 
+-  uint32_t ctr = CRYPTO_bswap4(ctx->Yi.d[3]);
++  uint32_t ctr = xc_native_be32(ctx->Yi.d[3]);
+   while (len >= GHASH_CHUNK) {
+     size_t j = GHASH_CHUNK;
+ 
+@@ -467,7 +486,7 @@
+     while (j) {
+       (*block)(ctx->Yi.c, ctx->EKi.c, key);
+       ++ctr;
+-      ctx->Yi.d[3] = CRYPTO_bswap4(ctr);
++      ctx->Yi.d[3] = xc_native_be32(ctr);
+       for (size_t i = 0; i < 16; i += sizeof(size_t)) {
+         store_word_le(out + i,
+                       load_word_le(in + i) ^ ctx->EKi.t[i / sizeof(size_t)]);
+@@ -484,7 +503,7 @@
+     while (len >= 16) {
+       (*block)(ctx->Yi.c, ctx->EKi.c, key);
+       ++ctr;
+-      ctx->Yi.d[3] = CRYPTO_bswap4(ctr);
++      ctx->Yi.d[3] = xc_native_be32(ctr);
+       for (size_t i = 0; i < 16; i += sizeof(size_t)) {
+         store_word_le(out + i,
+                       load_word_le(in + i) ^ ctx->EKi.t[i / sizeof(size_t)]);
+@@ -497,7 +516,7 @@
+   if (len) {
+     (*block)(ctx->Yi.c, ctx->EKi.c, key);
+     ++ctr;
+-    ctx->Yi.d[3] = CRYPTO_bswap4(ctr);
++    ctx->Yi.d[3] = xc_native_be32(ctr);
+     while (len--) {
+       uint8_t c = in[n];
+       ctx->Xi.c[n] ^= c;
+@@ -560,11 +579,11 @@
+   }
+ #endif
+ 
+-  uint32_t ctr = CRYPTO_bswap4(ctx->Yi.d[3]);
++  uint32_t ctr = xc_native_be32(ctx->Yi.d[3]);
+   while (len >= GHASH_CHUNK) {
+     (*stream)(in, out, GHASH_CHUNK / 16, key, ctx->Yi.c);
+     ctr += GHASH_CHUNK / 16;
+-    ctx->Yi.d[3] = CRYPTO_bswap4(ctr);
++    ctx->Yi.d[3] = xc_native_be32(ctr);
+     GHASH(ctx, out, GHASH_CHUNK);
+     out += GHASH_CHUNK;
+     in += GHASH_CHUNK;
+@@ -576,7 +595,7 @@
+ 
+     (*stream)(in, out, j, key, ctx->Yi.c);
+     ctr += (unsigned int)j;
+-    ctx->Yi.d[3] = CRYPTO_bswap4(ctr);
++    ctx->Yi.d[3] = xc_native_be32(ctr);
+     in += len_blocks;
+     len -= len_blocks;
+     GHASH(ctx, out, len_blocks);
+@@ -585,7 +604,7 @@
+   if (len) {
+     (*ctx->gcm_key.block)(ctx->Yi.c, ctx->EKi.c, key);
+     ++ctr;
+-    ctx->Yi.d[3] = CRYPTO_bswap4(ctr);
++    ctx->Yi.d[3] = xc_native_be32(ctr);
+     while (len--) {
+       ctx->Xi.c[n] ^= out[n] = in[n] ^ ctx->EKi.c[n];
+       ++n;
+@@ -648,12 +667,12 @@
+   }
+ #endif
+ 
+-  uint32_t ctr = CRYPTO_bswap4(ctx->Yi.d[3]);
++  uint32_t ctr = xc_native_be32(ctx->Yi.d[3]);
+   while (len >= GHASH_CHUNK) {
+     GHASH(ctx, in, GHASH_CHUNK);
+     (*stream)(in, out, GHASH_CHUNK / 16, key, ctx->Yi.c);
+     ctr += GHASH_CHUNK / 16;
+-    ctx->Yi.d[3] = CRYPTO_bswap4(ctr);
++    ctx->Yi.d[3] = xc_native_be32(ctr);
+     out += GHASH_CHUNK;
+     in += GHASH_CHUNK;
+     len -= GHASH_CHUNK;
+@@ -665,7 +684,7 @@
+     GHASH(ctx, in, len_blocks);
+     (*stream)(in, out, j, key, ctx->Yi.c);
+     ctr += (unsigned int)j;
+-    ctx->Yi.d[3] = CRYPTO_bswap4(ctr);
++    ctx->Yi.d[3] = xc_native_be32(ctr);
+     out += len_blocks;
+     in += len_blocks;
+     len -= len_blocks;
+@@ -673,7 +692,7 @@
+   if (len) {
+     (*ctx->gcm_key.block)(ctx->Yi.c, ctx->EKi.c, key);
+     ++ctr;
+-    ctx->Yi.d[3] = CRYPTO_bswap4(ctr);
++    ctx->Yi.d[3] = xc_native_be32(ctr);
+     while (len--) {
+       uint8_t c = in[n];
+       ctx->Xi.c[n] ^= c;
+@@ -696,8 +715,8 @@
+     GCM_MUL(ctx, Xi);
+   }
+ 
+-  ctx->Xi.u[0] ^= CRYPTO_bswap8(ctx->len.u[0] << 3);
+-  ctx->Xi.u[1] ^= CRYPTO_bswap8(ctx->len.u[1] << 3);
++  ctx->Xi.u[0] ^= xc_native_be64(ctx->len.u[0] << 3);
++  ctx->Xi.u[1] ^= xc_native_be64(ctx->len.u[1] << 3);
+   GCM_MUL(ctx, Xi);
+ 
+   ctx->Xi.u[0] ^= ctx->EK0.u[0];
+--- a/crypto/fipsmodule/modes/gcm_nohw.c
++++ b/crypto/fipsmodule/modes/gcm_nohw.c
+@@ -16,6 +16,25 @@
+ 
+ #include "../../internal.h"
+ #include "internal.h"
++
++#ifndef XC_NATIVE_BE_HELPERS
++#define XC_NATIVE_BE_HELPERS
++static inline uint32_t xc_native_be32(uint32_t v) {
++#if defined(OPENSSL_XBOX360)
++  return v;
++#else
++  return CRYPTO_bswap4(v);
++#endif
++}
++static inline uint64_t xc_native_be64(uint64_t v) {
++#if defined(OPENSSL_XBOX360)
++  return v;
++#else
++  return CRYPTO_bswap8(v);
++#endif
++}
++#endif  // XC_NATIVE_BE_HELPERS
++
+ 
+ #if !defined(BORINGSSL_HAS_UINT128) && defined(OPENSSL_SSE2)
+ #include <emmintrin.h>
+@@ -276,29 +295,29 @@
+ 
+ void gcm_gmult_nohw(uint64_t Xi[2], const u128 Htable[16]) {
+   uint64_t swapped[2];
+-  swapped[0] = CRYPTO_bswap8(Xi[1]);
+-  swapped[1] = CRYPTO_bswap8(Xi[0]);
++  swapped[0] = xc_native_be64(Xi[1]);
++  swapped[1] = xc_native_be64(Xi[0]);
+   gcm_polyval_nohw(swapped, &Htable[0]);
+-  Xi[0] = CRYPTO_bswap8(swapped[1]);
+-  Xi[1] = CRYPTO_bswap8(swapped[0]);
++  Xi[0] = xc_native_be64(swapped[1]);
++  Xi[1] = xc_native_be64(swapped[0]);
+ }
+ 
+ void gcm_ghash_nohw(uint64_t Xi[2], const u128 Htable[16], const uint8_t *inp,
+                     size_t len) {
+   uint64_t swapped[2];
+-  swapped[0] = CRYPTO_bswap8(Xi[1]);
+-  swapped[1] = CRYPTO_bswap8(Xi[0]);
++  swapped[0] = xc_native_be64(Xi[1]);
++  swapped[1] = xc_native_be64(Xi[0]);
+ 
+   while (len >= 16) {
+     uint64_t block[2];
+     OPENSSL_memcpy(block, inp, 16);
+-    swapped[0] ^= CRYPTO_bswap8(block[1]);
+-    swapped[1] ^= CRYPTO_bswap8(block[0]);
++    swapped[0] ^= xc_native_be64(block[1]);
++    swapped[1] ^= xc_native_be64(block[0]);
+     gcm_polyval_nohw(swapped, &Htable[0]);
+     inp += 16;
+     len -= 16;
+   }
+ 
+-  Xi[0] = CRYPTO_bswap8(swapped[1]);
+-  Xi[1] = CRYPTO_bswap8(swapped[0]);
+-}
++  Xi[0] = xc_native_be64(swapped[1]);
++  Xi[1] = xc_native_be64(swapped[0]);
++}
+--- a/crypto/fipsmodule/rand/ctrdrbg.c
++++ b/crypto/fipsmodule/rand/ctrdrbg.c
+@@ -70,8 +70,14 @@
+ // ctr_inc adds |n| to the last four bytes of |drbg->counter|, treated as a
+ // big-endian number.
+ static void ctr32_add(CTR_DRBG_STATE *drbg, uint32_t n) {
+-  drbg->counter.words[3] =
+-      CRYPTO_bswap4(CRYPTO_bswap4(drbg->counter.words[3]) + n);
++  uint8_t *p = drbg->counter.bytes + 12;
++  uint32_t value = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
++                   ((uint32_t)p[2] << 8) | p[3];
++  value += n;
++  p[0] = (uint8_t)(value >> 24);
++  p[1] = (uint8_t)(value >> 16);
++  p[2] = (uint8_t)(value >> 8);
++  p[3] = (uint8_t)value;
+ }
+ 
+ static int ctr_drbg_update(CTR_DRBG_STATE *drbg, const uint8_t *data,
+--- a/crypto/fipsmodule/rand/internal.h
++++ b/crypto/fipsmodule/rand/internal.h
+@@ -26,7 +26,7 @@
+ #endif
+ 
+ 
+-#if !defined(OPENSSL_WINDOWS) && !defined(OPENSSL_FUCHSIA) && \
++#if !defined(OPENSSL_XBOX360) && !defined(OPENSSL_WINDOWS) && !defined(OPENSSL_FUCHSIA) && \
+     !defined(BORINGSSL_UNSAFE_DETERMINISTIC_MODE) && !defined(OPENSSL_TRUSTY)
+ #define OPENSSL_URANDOM
+ #endif
+--- a/crypto/fipsmodule/sha/sha512.c
++++ b/crypto/fipsmodule/sha/sha512.c
+@@ -348,9 +348,12 @@
+ #endif
+ 
+ static inline uint64_t load_u64_be(const void *ptr) {
+-  uint64_t ret;
+-  OPENSSL_memcpy(&ret, ptr, sizeof(ret));
+-  return CRYPTO_bswap8(ret);
++  // Explicit SHA big-endian input order, independent of native byte order
++  // and safe for unaligned input. This path is also exercised by host tests.
++  const uint8_t *p = (const uint8_t *)ptr;
++  uint64_t ret = 0;
++  for (unsigned i = 0; i < 8; ++i) ret = (ret << 8) | p[i];
++  return ret;
+ }
+ 
+ #define Sigma0(x) (ROTR((x), 28) ^ ROTR((x), 34) ^ ROTR((x), 39))
+--- a/crypto/internal.h
++++ b/crypto/internal.h
+@@ -130,7 +130,7 @@
+ #endif
+ 
+ #if defined(OPENSSL_THREADS) && \
+-    (!defined(OPENSSL_WINDOWS) || defined(__MINGW32__))
++    (!defined(OPENSSL_WINDOWS) || defined(__MINGW32__)) && !defined(OPENSSL_XBOX360)
+ #include <pthread.h>
+ #define OPENSSL_PTHREADS
+ #endif
+@@ -448,6 +448,9 @@
+ #if !defined(OPENSSL_THREADS)
+ typedef uint32_t CRYPTO_once_t;
+ #define CRYPTO_ONCE_INIT 0
++#elif defined(OPENSSL_XBOX360)
++typedef uint32_t CRYPTO_once_t;
++#define CRYPTO_ONCE_INIT 0
+ #elif defined(OPENSSL_WINDOWS_THREADS)
+ typedef INIT_ONCE CRYPTO_once_t;
+ #define CRYPTO_ONCE_INIT INIT_ONCE_STATIC_INIT
+@@ -505,6 +508,9 @@
+ struct CRYPTO_STATIC_MUTEX {
+   char padding;  // Empty structs have different sizes in C and C++.
+ };
++#define CRYPTO_STATIC_MUTEX_INIT { 0 }
++#elif defined(OPENSSL_XBOX360)
++struct CRYPTO_STATIC_MUTEX { void *opaque; };
+ #define CRYPTO_STATIC_MUTEX_INIT { 0 }
+ #elif defined(OPENSSL_WINDOWS_THREADS)
+ struct CRYPTO_STATIC_MUTEX {
+--- a/crypto/obj/obj.c
++++ b/crypto/obj/obj.c
+@@ -56,7 +56,11 @@
+ 
+ #include <openssl/obj.h>
+ 
++#if defined(OPENSSL_XBOX360)
++#include "xbox360_intformats.h"
++#else
+ #include <inttypes.h>
++#endif
+ #include <limits.h>
+ #include <string.h>
+ 
+--- a/crypto/poly1305/poly1305.c
++++ b/crypto/poly1305/poly1305.c
+@@ -28,15 +28,14 @@
+ 
+ #if !defined(BORINGSSL_HAS_UINT128) || !defined(OPENSSL_X86_64)
+ 
+-// We can assume little-endian.
++// Explicit wire order, including on big-endian and unaligned input.
+ static uint32_t U8TO32_LE(const uint8_t *m) {
+-  uint32_t r;
+-  OPENSSL_memcpy(&r, m, sizeof(r));
+-  return r;
++  return (uint32_t)m[0] | ((uint32_t)m[1] << 8) |
++         ((uint32_t)m[2] << 16) | ((uint32_t)m[3] << 24);
+ }
+ 
+ static void U32TO8_LE(uint8_t *m, uint32_t v) {
+-  OPENSSL_memcpy(m, &v, sizeof(v));
++  for (unsigned i = 0; i < 4; ++i) m[i] = (uint8_t)(v >> (8*i));
+ }
+ 
+ static uint64_t mul32x32_64(uint32_t a, uint32_t b) { return (uint64_t)a * b; }
+--- a/crypto/x509/a_strex.c
++++ b/crypto/x509/a_strex.c
+@@ -56,7 +56,11 @@
+ 
+ #include <openssl/x509.h>
+ 
++#if defined(OPENSSL_XBOX360)
++#include "xbox360_intformats.h"
++#else
+ #include <inttypes.h>
++#endif
+ #include <string.h>
+ 
+ #include <openssl/asn1.h>
+--- a/crypto/x509/by_dir.c
++++ b/crypto/x509/by_dir.c
+@@ -125,7 +125,13 @@
+     switch (cmd) {
+     case X509_L_ADD_DIR:
+         if (argl == X509_FILETYPE_DEFAULT) {
++            #if defined(OPENSSL_XBOX360)
++            // Title must load its explicit CA bundle; no desktop environment.
++            OPENSSL_PUT_ERROR(X509, X509_R_LOADING_DEFAULTS);
++            return 0;
++#else
+             dir = (char *)getenv(X509_get_default_cert_dir_env());
++#endif
+             if (dir)
+                 ret = add_cert_dir(ld, dir, X509_FILETYPE_PEM);
+             else
+--- a/crypto/x509/by_file.c
++++ b/crypto/x509/by_file.c
+@@ -92,7 +92,13 @@
+     switch (cmd) {
+     case X509_L_FILE_LOAD:
+         if (argl == X509_FILETYPE_DEFAULT) {
++            #if defined(OPENSSL_XBOX360)
++            // Title must load its explicit CA bundle; no desktop environment.
++            OPENSSL_PUT_ERROR(X509, X509_R_LOADING_DEFAULTS);
++            return 0;
++#else
+             file = getenv(X509_get_default_cert_file_env());
++#endif
+             if (file)
+                 ok = (X509_load_cert_crl_file(ctx, file,
+                                               X509_FILETYPE_PEM) != 0);
+--- a/include/openssl/base.h
++++ b/include/openssl/base.h
+@@ -84,7 +84,14 @@
+ #endif
+ 
+ 
+-#if defined(__x86_64) || defined(_M_AMD64) || defined(_M_X64)
++#if defined(XC_CRYPTO_HOST_SCALAR32)
++#define OPENSSL_32_BIT
++#elif defined(OPENSSL_XBOX360)
++#if !defined(__powerpc__) || __SIZEOF_POINTER__ != 4 || __BYTE_ORDER__ != __ORDER_BIG_ENDIAN__
++#error "Xbox SHA gate requires big-endian PPC32"
++#endif
++#define OPENSSL_32_BIT
++#elif defined(__x86_64) || defined(_M_AMD64) || defined(_M_X64)
+ #define OPENSSL_64_BIT
+ #define OPENSSL_X86_64
+ #elif defined(__x86) || defined(__i386) || defined(__i386__) || defined(_M_IX86)
+@@ -134,7 +141,7 @@
+ #endif
+ #endif
+ 
+-#if defined(_WIN32)
++#if defined(_WIN32) && !defined(OPENSSL_XBOX360)
+ #define OPENSSL_WINDOWS
+ #endif
+ 
+--- a/include/openssl/bn.h
++++ b/include/openssl/bn.h
+@@ -126,7 +126,13 @@
+ #include <openssl/base.h>
+ #include <openssl/thread.h>
+ 
++#if defined(OPENSSL_XBOX360)
++// XDK lacks inttypes.h. Only the uint32 format macros used by this target.
++#define PRIu32 "u"
++#define PRIx32 "x"
++#else
+ #include <inttypes.h>  // for PRIu64 and friends
++#endif
+ #include <stdio.h>  // for FILE*
+ 
+ #if defined(__cplusplus)
+--- a/include/openssl/ssl.h
++++ b/include/openssl/ssl.h
+@@ -153,7 +153,9 @@
+ #include <openssl/tls1.h>
+ #include <openssl/x509.h>
+ 
+-#if !defined(OPENSSL_WINDOWS)
++#if defined(OPENSSL_XBOX360)
++#include "xbox360_timeval.h"
++#elif !defined(OPENSSL_WINDOWS)
+ #include <sys/time.h>
+ #endif
+ 
+--- a/ssl/internal.h
++++ b/ssl/internal.h
+@@ -163,7 +163,9 @@
+ #include "../crypto/internal.h"
+ 
+ 
+-#if defined(OPENSSL_WINDOWS)
++#if defined(OPENSSL_XBOX360)
++#include "xbox360_timeval.h"
++#elif defined(OPENSSL_WINDOWS)
+ // Windows defines struct timeval in winsock2.h.
+ OPENSSL_MSVC_PRAGMA(warning(push, 3))
+ #include <winsock2.h>
+--- a/ssl/ssl_lib.cc
++++ b/ssl/ssl_lib.cc
+@@ -154,7 +154,7 @@
+ #include "internal.h"
+ #include "../crypto/internal.h"
+ 
+-#if defined(OPENSSL_WINDOWS)
++#if defined(OPENSSL_WINDOWS) || defined(OPENSSL_XBOX360)
+ #include <sys/timeb.h>
+ #else
+ #include <sys/socket.h>
+@@ -429,7 +429,7 @@
+ #if defined(BORINGSSL_UNSAFE_DETERMINISTIC_MODE)
+   out_clock->tv_sec = 1234;
+   out_clock->tv_usec = 1234;
+-#elif defined(OPENSSL_WINDOWS)
++#elif defined(OPENSSL_WINDOWS) || defined(OPENSSL_XBOX360)
+   struct _timeb time;
+   _ftime(&time);
+   if (time.time < 0) {
+--- a/third_party/fiat/p256.c
++++ b/third_party/fiat/p256.c
+@@ -101,7 +101,11 @@
+ }
+ 
+ static void fe_from_generic(fe out, const EC_FELEM *in) {
+-  fe_frombytes(out, in->bytes);
++  uint8_t bytes[32];
++  for (size_t i = 0; i < sizeof(bytes); ++i) {
++    bytes[i] = (uint8_t)(in->words[i / sizeof(BN_ULONG)] >> (8 * (i % sizeof(BN_ULONG))));
++  }
++  fe_frombytes(out, bytes);
+ }
+ 
+ static void fe_to_generic(EC_FELEM *out, const fe in) {
+@@ -110,7 +114,12 @@
+   OPENSSL_STATIC_ASSERT(
+       256 / 8 == sizeof(BN_ULONG) * ((256 + BN_BITS2 - 1) / BN_BITS2),
+       "fe_tobytes leaves bytes uninitialized");
+-  fe_tobytes(out->bytes, in);
++  uint8_t bytes[32];
++  fe_tobytes(bytes, in);
++  OPENSSL_memset(out, 0, sizeof(*out));
++  for (size_t i = 0; i < sizeof(bytes); ++i) {
++    out->words[i / sizeof(BN_ULONG)] |= (BN_ULONG)bytes[i] << (8 * (i % sizeof(BN_ULONG)));
++  }
+ }
+ 
+ // fe_inv calculates |out| = |in|^{-1}
+@@ -727,11 +736,11 @@
+ }
+ 
+ // get_bit returns the |i|th bit in |in|
+-static char get_bit(const uint8_t *in, int i) {
++static char get_bit(const BN_ULONG *in, int i) {
+   if (i < 0 || i >= 256) {
+     return 0;
+   }
+-  return (in[i >> 3] >> (i & 7)) & 1;
++  return (in[i / BN_BITS2] >> (i % BN_BITS2)) & 1;
+ }
+ 
+ // OPENSSL EC_METHOD FUNCTIONS
+@@ -836,12 +845,12 @@
+ 
+     // do other additions every 5 doublings
+     if (i % 5 == 0) {
+-      uint64_t bits = get_bit(scalar->bytes, i + 4) << 5;
+-      bits |= get_bit(scalar->bytes, i + 3) << 4;
+-      bits |= get_bit(scalar->bytes, i + 2) << 3;
+-      bits |= get_bit(scalar->bytes, i + 1) << 2;
+-      bits |= get_bit(scalar->bytes, i) << 1;
+-      bits |= get_bit(scalar->bytes, i - 1);
++      uint64_t bits = get_bit(scalar->words, i + 4) << 5;
++      bits |= get_bit(scalar->words, i + 3) << 4;
++      bits |= get_bit(scalar->words, i + 2) << 3;
++      bits |= get_bit(scalar->words, i + 1) << 2;
++      bits |= get_bit(scalar->words, i) << 1;
++      bits |= get_bit(scalar->words, i - 1);
+       uint8_t sign, digit;
+       ec_GFp_nistp_recode_scalar_bits(&sign, &digit, bits);
+ 
+@@ -880,10 +889,10 @@
+     }
+ 
+     // First, look 32 bits upwards.
+-    uint64_t bits = get_bit(scalar->bytes, i + 224) << 3;
+-    bits |= get_bit(scalar->bytes, i + 160) << 2;
+-    bits |= get_bit(scalar->bytes, i + 96) << 1;
+-    bits |= get_bit(scalar->bytes, i + 32);
++    uint64_t bits = get_bit(scalar->words, i + 224) << 3;
++    bits |= get_bit(scalar->words, i + 160) << 2;
++    bits |= get_bit(scalar->words, i + 96) << 1;
++    bits |= get_bit(scalar->words, i + 32);
+     // Select the point to add, in constant time.
+     select_point(bits, 16, g_pre_comp[1], tmp);
+ 
+@@ -898,10 +907,10 @@
+     }
+ 
+     // Second, look at the current position.
+-    bits = get_bit(scalar->bytes, i + 192) << 3;
+-    bits |= get_bit(scalar->bytes, i + 128) << 2;
+-    bits |= get_bit(scalar->bytes, i + 64) << 1;
+-    bits |= get_bit(scalar->bytes, i);
++    bits = get_bit(scalar->words, i + 192) << 3;
++    bits |= get_bit(scalar->words, i + 128) << 2;
++    bits |= get_bit(scalar->words, i + 64) << 1;
++    bits |= get_bit(scalar->words, i);
+     // Select the point to add, in constant time.
+     select_point(bits, 16, g_pre_comp[0], tmp);
+     point_add(nq[0], nq[1], nq[2], nq[0], nq[1], nq[2], 1 /* mixed */, tmp[0],
+@@ -949,20 +958,20 @@
+     // constant-time lookup.
+     if (i <= 31) {
+       // First, look 32 bits upwards.
+-      uint64_t bits = get_bit(g_scalar->bytes, i + 224) << 3;
+-      bits |= get_bit(g_scalar->bytes, i + 160) << 2;
+-      bits |= get_bit(g_scalar->bytes, i + 96) << 1;
+-      bits |= get_bit(g_scalar->bytes, i + 32);
++      uint64_t bits = get_bit(g_scalar->words, i + 224) << 3;
++      bits |= get_bit(g_scalar->words, i + 160) << 2;
++      bits |= get_bit(g_scalar->words, i + 96) << 1;
++      bits |= get_bit(g_scalar->words, i + 32);
+       point_add(ret[0], ret[1], ret[2], ret[0], ret[1], ret[2], 1 /* mixed */,
+                 g_pre_comp[1][bits][0], g_pre_comp[1][bits][1],
+                 g_pre_comp[1][bits][2]);
+       skip = 0;
+ 
+       // Second, look at the current position.
+-      bits = get_bit(g_scalar->bytes, i + 192) << 3;
+-      bits |= get_bit(g_scalar->bytes, i + 128) << 2;
+-      bits |= get_bit(g_scalar->bytes, i + 64) << 1;
+-      bits |= get_bit(g_scalar->bytes, i);
++      bits = get_bit(g_scalar->words, i + 192) << 3;
++      bits |= get_bit(g_scalar->words, i + 128) << 2;
++      bits |= get_bit(g_scalar->words, i + 64) << 1;
++      bits |= get_bit(g_scalar->words, i);
+       point_add(ret[0], ret[1], ret[2], ret[0], ret[1], ret[2], 1 /* mixed */,
+                 g_pre_comp[0][bits][0], g_pre_comp[0][bits][1],
+                 g_pre_comp[0][bits][2]);
+@@ -1009,7 +1018,11 @@
+   fe_mul(Z2_mont, Z2_mont, Z2_mont);
+ 
+   fe r_Z2;
+-  fe_frombytes(r_Z2, r->bytes);  // r < order < p, so this is valid.
++  uint8_t r_bytes[32];
++  for (size_t i = 0; i < sizeof(r_bytes); ++i) {
++    r_bytes[i] = (uint8_t)(r->words[i / sizeof(BN_ULONG)] >> (8 * (i % sizeof(BN_ULONG))));
++  }
++  fe_frombytes(r_Z2, r_bytes);  // r < order < p, so this is valid.
+   fe_mul(r_Z2, r_Z2, Z2_mont);
+ 
+   fe X;

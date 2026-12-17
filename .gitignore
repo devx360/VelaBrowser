@@ -1,0 +1,26 @@
+# Generated binaries may contain locally linked proprietary runtime code.
+/out/
+/VelaBrowser-App/
+/artifacts/
+/xbox-test/
+/toolchain/
+/third_party/boringssl/
+/third_party/boringssl-upstream/
+/third_party/libcxx-upstream/
+/third_party/libcxx-xbox/
+/third_party/libcxx20-upstream/
+/third_party/libcxx20-xbox/
+/third_party/libcxxabi20-upstream/
+/third_party/wpewebkit/
+__pycache__/
+*.pyc
+*.log
+*.flag
+*.ppm
+*.obj
+*.lib
+*.xex
+*.pdb
+*.map
+*.zip
+/release/

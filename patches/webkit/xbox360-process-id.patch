@@ -1,0 +1,24 @@
+--- a/Source/WTF/wtf/ProcessID.h
++++ b/Source/WTF/wtf/ProcessID.h
+@@ -37,7 +37,7 @@
+ 
+ namespace WTF {
+ 
+-#if OS(WINDOWS)
++#if OS(WINDOWS) || OS(XBOX360)
+ using ProcessID = int;
+ #else
+ using ProcessID = pid_t;
+@@ -45,7 +45,11 @@
+ 
+ inline ProcessID getCurrentProcessID()
+ {
+-#if OS(WINDOWS)
++#if OS(XBOX360)
++    // A retail title hosts one process. This is its process-local identity,
++    // not a desktop PID and not an identifier for another title.
++    return 1;
++#elif OS(WINDOWS)
+     return GetCurrentProcessId();
+ #else
+     return getpid();

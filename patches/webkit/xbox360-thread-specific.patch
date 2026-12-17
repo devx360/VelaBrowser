@@ -1,0 +1,49 @@
+--- a/Source/WTF/wtf/ThreadSpecific.h
++++ b/Source/WTF/wtf/ThreadSpecific.h
+@@ -109,6 +109,8 @@
+ 
+ #if USE(PTHREADS)
+     pthread_key_t m_key { };
++#elif OS(XBOX360)
++    ThreadSpecificKey m_key { InvalidThreadSpecificKey };
+ #elif OS(WINDOWS)
+     int m_key;
+ #endif
+@@ -139,6 +141,27 @@
+     pthread_setspecific(m_key, data);
+ }
+ 
++#elif OS(XBOX360)
++
++template<typename T, CanBeGCThread canBeGCThread>
++inline ThreadSpecific<T, canBeGCThread>::ThreadSpecific()
++{
++    threadSpecificKeyCreate(&m_key, destroy);
++}
++
++template<typename T, CanBeGCThread canBeGCThread>
++inline T* ThreadSpecific<T, canBeGCThread>::get()
++{
++    auto* data = static_cast<Data*>(threadSpecificGet(m_key));
++    return data ? data->storagePointer() : nullptr;
++}
++
++template<typename T, CanBeGCThread canBeGCThread>
++inline void ThreadSpecific<T, canBeGCThread>::setInTLS(Data* data)
++{
++    threadSpecificSet(m_key, data);
++}
++
+ #elif OS(WINDOWS)
+ 
+ template<typename T, CanBeGCThread canBeGCThread>
+@@ -178,6 +201,9 @@
+     // We want get() to keep working while data destructor works, because it can be called indirectly by the destructor.
+     // Some pthreads implementations zero out the pointer before calling destroy(), so we temporarily reset it.
+     pthread_setspecific(data->owner->m_key, ptr);
++#elif OS(XBOX360)
++    // Runtime clears TLS before invoking destructors, as pthreads does.
++    threadSpecificSet(data->owner->m_key, ptr);
+ #endif
+ 
+     delete data;

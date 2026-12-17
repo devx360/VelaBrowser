@@ -1,0 +1,29 @@
+{
+  "status": "device-verified-test-scope-only",
+  "evidence": "User ran JscEvaluationTest.xex on Xbox 360 and supplied xbox-test/jsc-evaluation.log; every phase, script result, GC cycle, and memory reading inspected.",
+  "logFile": "docs/evidence/jsc-evaluation-device.log",
+  "logSHA256": "97977814acc8752dd55facf1c62f7399c9279129eaaebf413c7aed1ea19220e5",
+  "xexSHA256": "0a12c7169e6793adf08751b89c7e964e66218e82df451cc9769ed00bce96c194",
+  "xexBytes": 35409920,
+  "icuDataSHA256": "8da022abc2cf7817a79cc046eaa7547b73ade60418f1e93c518e7c4614d186df",
+  "icuDataBytes": 30782896,
+  "deviceBinaryIndependentlyHashed": false,
+  "result": "COMPLETE pass=1 failures=0",
+  "scriptsPassed": 16,
+  "syntaxErrorPassed": true,
+  "gcCyclesCompleted": 16,
+  "memoryBefore": {
+    "totalBytes": 536870912,
+    "availableBytes": 453267456
+  },
+  "memoryAfter": {
+    "totalBytes": 536870912,
+    "availableBytes": 425607168
+  },
+  "limits": [
+    "Test scope only: 16 evaluation scripts (arithmetic, loop, function, object, unicode, closure, allocation, JSON/literal parsing) + syntax-error + repeated GC",
+    "Single JS mutator; ConcurrentGC disabled; no cross-thread stack/register capture",
+    "Promise/microtasks, RegExp, Date/Intl, OOM/stress, and Test262 subsets not yet device-verified",
+    "No WebCore HTML/CSS/DOM rendering or browser resource loader"
+  ]
+}

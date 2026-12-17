@@ -1,0 +1,13 @@
+{
+  "status": "device-verified-test-scope-only",
+  "evidence": "User reported green screen and supplied log; assistant read every test result.",
+  "logSHA256": "901fc0a63fb85e0ae3919834b1a9601b8f0b33a40c8cce44bd7af9c9b1812c4a",
+  "buildXexSHA256": "811b35d0d7910e1959a4175cb62fefa8197c4872701901af193f6269cf689972",
+  "deviceBinaryIndependentlyHashed": false,
+  "result": "COMPLETE pass=1 failures=0",
+  "limits": [
+    "Not a complete libc++ or libc++abi port",
+    "No JSC or WebCore execution",
+    "No C++ EH/unwinder verification"
+  ]
+}

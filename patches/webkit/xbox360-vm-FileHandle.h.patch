@@ -1,0 +1,11 @@
+--- a/Source/WTF/wtf/FileHandle.h
++++ b/Source/WTF/wtf/FileHandle.h
+@@ -33,7 +33,7 @@
+ 
+ #if OS(WINDOWS)
+ #include <wtf/win/Win32Handle.h>
+-#elif OS(UNIX)
++#elif OS(UNIX) || OS(XBOX360)
+ #include <sys/types.h>
+ #endif
+ 

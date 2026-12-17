@@ -1,0 +1,108 @@
+--- a/Source/bmalloc/bmalloc/VMAllocate.h
++++ b/Source/bmalloc/bmalloc/VMAllocate.h
+@@ -37,7 +37,9 @@
+ #include <algorithm>
+ #include <cstddef>
+ 
+-#if BOS(WINDOWS)
++#if BOS(XBOX360)
++#include "vm_api.h"
++#elif BOS(WINDOWS)
+ #include <windows.h>
+ #else
+ #include <sys/mman.h>
+@@ -164,6 +166,22 @@
+     vmValidate(vmSize);
+     vmValidate(vmAlignment);
+ 
++#if BOS(XBOX360)
++    // VirtualAlloc reservations on Xbox cannot be partially MEM_RELEASEd.
++    // Reservation bases are aligned to the allocation granularity, so the
++    // common JSC/WTF case can allocate the final range directly.
++    size_t allocationGranularity = xc_rt_vm_allocation_granularity();
++    if (!allocationGranularity || vmAlignment > allocationGranularity)
++        return nullptr;
++    void* direct = tryVMAllocate(vmSize, usage);
++    if (!direct)
++        return nullptr;
++    if (reinterpret_cast<uintptr_t>(direct) % vmAlignment) {
++        vmDeallocate(direct, vmSize);
++        return nullptr;
++    }
++    return direct;
++#else
+     size_t mappedSize = vmAlignment + vmSize;
+     if (mappedSize < vmAlignment || mappedSize < vmSize) // Check for overflow
+         return nullptr;
+@@ -185,6 +203,7 @@
+         vmDeallocate(alignedEnd, rightExtra);
+ 
+     return aligned;
++#endif
+ }
+ 
+ inline void* vmAllocate(size_t vmAlignment, size_t vmSize, VMTag usage = VMTag::Malloc)
+@@ -231,7 +250,62 @@
+ }
+ 
+ 
+-#if !BOS(WINDOWS)
++#if BOS(XBOX360)
++
++inline size_t vmPageSize()
++{
++    return xc_rt_vm_page_size();
++}
++
++inline size_t vmPageSizePhysical()
++{
++    return xc_rt_vm_page_size();
++}
++
++inline void* tryVMAllocate(size_t vmSize, VMTag usage)
++{
++    BUNUSED_PARAM(usage);
++    vmValidate(vmSize);
++    return xc_rt_vm_reserve(static_cast<unsigned long>(vmSize));
++}
++
++inline void vmDeallocate(void* p, size_t vmSize)
++{
++    vmValidate(p, vmSize);
++    if (xc_rt_vm_release(p))
++        BCRASH();
++}
++
++inline void vmRevokePermissions(void* p, size_t vmSize)
++{
++    vmValidate(p, vmSize);
++    if (xc_rt_vm_protect_none(p, static_cast<unsigned long>(vmSize)))
++        BCRASH();
++}
++
++inline void vmZeroAndPurge(void* p, size_t vmSize, VMTag usage)
++{
++    BUNUSED_PARAM(usage);
++    vmValidate(p, vmSize);
++    if (xc_rt_vm_zero_and_purge(p, static_cast<unsigned long>(vmSize)))
++        BCRASH();
++}
++
++inline void vmDeallocatePhysicalPages(void* p, size_t vmSize)
++{
++    vmValidatePhysical(p, vmSize);
++    if (xc_rt_vm_decommit(p, static_cast<unsigned long>(vmSize)))
++        BCRASH();
++}
++
++inline void vmAllocatePhysicalPages(void* p, size_t vmSize)
++{
++    vmValidatePhysical(p, vmSize);
++    if (xc_rt_vm_commit(p, static_cast<unsigned long>(vmSize)))
++        BCRASH();
++}
++
++#elif !BOS(WINDOWS)
+ // POSIX
+ inline size_t vmPageSize()
+ {

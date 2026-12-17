@@ -1,0 +1,34 @@
+--- a/Source/WTF/wtf/Int128.cpp
++++ b/Source/WTF/wtf/Int128.cpp
+@@ -127,6 +127,7 @@
+   return remainder;
+ }
+ 
++#if !OS(XBOX360)
+ namespace {
+ 
+ static std::string UInt128ToFormattedString(UInt128Impl v, std::ios_base::fmtflags flags) {
+@@ -197,6 +198,7 @@
+   return os << rep;
+ }
+ 
++#endif
+ namespace {
+ 
+ static UInt128Impl NODELETE UnsignedAbsoluteValue(Int128Impl v) {
+@@ -255,6 +257,7 @@
+                     UInt128Low64(remainder));
+ }
+ 
++#if !OS(XBOX360)
+ std::ostream& operator<<(std::ostream& os, Int128Impl v) {
+   std::ios_base::fmtflags flags = os.flags();
+   std::string rep;
+@@ -300,6 +303,7 @@
+   return os << rep;
+ }
+ 
++#endif
+ void printInternal(PrintStream& out, UInt128 value)
+ {
+     auto vector = numberToStringUnsigned<Vector<Latin1Character, 50>>(value);

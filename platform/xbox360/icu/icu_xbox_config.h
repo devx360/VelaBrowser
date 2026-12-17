@@ -1,0 +1,36 @@
+#ifndef XENOWEBKIT_ICU_XBOX_CONFIG_H
+#define XENOWEBKIT_ICU_XBOX_CONFIG_H
+
+/* ICU 74.2 target contract for Xbox 360 / Xenon PPC32 big-endian. */
+#ifndef U_PLATFORM
+#define U_PLATFORM 0
+#endif
+#ifndef U_PLATFORM_USES_ONLY_WIN32_API
+#define U_PLATFORM_USES_ONLY_WIN32_API 0
+#endif
+#ifndef U_PLATFORM_HAS_WIN32_API
+#define U_PLATFORM_HAS_WIN32_API 0
+#endif
+#ifndef U_PLATFORM_HAS_WINUWP_API
+#define U_PLATFORM_HAS_WINUWP_API 0
+#endif
+#ifndef U_PLATFORM_IMPLEMENTS_POSIX
+#define U_PLATFORM_IMPLEMENTS_POSIX 0
+#endif
+#ifndef U_IS_BIG_ENDIAN
+#define U_IS_BIG_ENDIAN 1
+#endif
+#ifndef U_CHARSET_FAMILY
+#define U_CHARSET_FAMILY 0
+#endif
+#ifndef U_CHARSET_IS_UTF8
+#define U_CHARSET_IS_UTF8 1
+#endif
+#ifndef U_SIZEOF_WCHAR_T
+#define U_SIZEOF_WCHAR_T 2
+#endif
+#ifndef U_STATIC_IMPLEMENTATION
+#define U_STATIC_IMPLEMENTATION 1
+#endif
+
+#endif

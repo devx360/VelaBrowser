@@ -1,0 +1,57 @@
+--- a/Source/JavaScriptCore/runtime/LiteralParser.cpp
++++ b/Source/JavaScriptCore/runtime/LiteralParser.cpp
+@@ -940,6 +940,7 @@
+             while (m_ptr < m_end && isSafeStringCharacterForIdentifier<SafeStringCharacterSet::Strict>(*m_ptr, terminator))
+                 ++m_ptr;
+         } else {
++#if !OS(XBOX360)
+             using UnsignedType = SameSizeUnsignedInteger<CharType>;
+             constexpr auto quoteMask = SIMD::splat<UnsignedType>('"');
+             constexpr auto escapeMask = SIMD::splat<UnsignedType>('\\');
+@@ -952,17 +953,26 @@
+                 return SIMD::findFirstNonZeroIndex(mask);
+             };
+ 
++#endif
+             auto scalarMatch = [&](CharType character) ALWAYS_INLINE_LAMBDA {
+                 return !isSafeStringCharacter<SafeStringCharacterSet::Strict>(character, terminator);
+             };
+ 
++#if OS(XBOX360)
++            // Use the exact upstream scalar predicate. Emulated NEON
++            // force-inlining at -O0 otherwise creates enormous frames.
++            while (m_ptr < m_end && !scalarMatch(*m_ptr))
++                ++m_ptr;
++#else
+             m_ptr = SIMD::find(std::span { m_ptr, m_end }, vectorMatch, scalarMatch);
++#endif
+         }
+     } else {
+         if constexpr (hint == JSONIdentifierHint::MaybeIdentifier) {
+             while (m_ptr < m_end && isSafeStringCharacterForIdentifier<SafeStringCharacterSet::Sloppy>(*m_ptr, terminator))
+                 ++m_ptr;
+         } else {
++#if !OS(XBOX360)
+             using UnsignedType = SameSizeUnsignedInteger<CharType>;
+             auto quoteMask = SIMD::splat<UnsignedType>(terminator);
+             constexpr auto escapeMask = SIMD::splat<UnsignedType>('\\');
+@@ -978,11 +988,19 @@
+                 return SIMD::findFirstNonZeroIndex(mask);
+             };
+ 
++#endif
+             auto scalarMatch = [&](auto character) ALWAYS_INLINE_LAMBDA {
+                 return !isSafeStringCharacter<SafeStringCharacterSet::Sloppy>(character, terminator);
+             };
+ 
++#if OS(XBOX360)
++            // Use the exact upstream scalar predicate. Emulated NEON
++            // force-inlining at -O0 otherwise creates enormous frames.
++            while (m_ptr < m_end && !scalarMatch(*m_ptr))
++                ++m_ptr;
++#else
+             m_ptr = SIMD::find(std::span { m_ptr, m_end }, vectorMatch, scalarMatch);
++#endif
+         }
+     }
+ 

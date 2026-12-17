@@ -1,0 +1,106 @@
+--- a/Source/bmalloc/bmalloc/bmalloc.h
++++ b/Source/bmalloc/bmalloc/bmalloc.h
+@@ -1,3 +1,4 @@
++#include "bmalloc_heap.h"
+ /*
+  * Copyright (C) 2014-2021 Apple Inc. All rights reserved.
+  *
+@@ -73,7 +74,7 @@
+ #else
+     BUNUSED(mode);
+     BUNUSED(kind);
+-    return ::malloc(size);
++    return ::xc_bmalloc_alloc(size);
+ #endif
+ }
+ 
+@@ -93,7 +94,7 @@
+ #else
+     BUNUSED(mode);
+     BUNUSED(kind);
+-    void* memory = ::malloc(size);
++    void* memory = ::xc_bmalloc_alloc(size);
+     RELEASE_BASSERT(memory);
+     return memory;
+ #endif
+@@ -112,7 +113,7 @@
+ #else
+     BUNUSED(mode);
+     BUNUSED(kind);
+-    return ::calloc(1, size);
++    return ::xc_bmalloc_zero(1, size);
+ #endif
+ }
+ 
+@@ -132,7 +133,7 @@
+ #else
+     BUNUSED(mode);
+     BUNUSED(kind);
+-    void* memory = ::calloc(1, size);
++    void* memory = ::xc_bmalloc_zero(1, size);
+     RELEASE_BASSERT(memory);
+     return memory;
+ #endif
+@@ -155,7 +156,7 @@
+ #else
+     BUNUSED(mode);
+     BUNUSED(kind);
+-    return ::aligned_alloc(alignment, size);
++    return ::xc_bmalloc_aligned(alignment, size);
+ #endif
+ }
+ 
+@@ -176,7 +177,7 @@
+ #else
+     BUNUSED(mode);
+     BUNUSED(kind);
+-    void* memory = ::aligned_alloc(alignment, size);
++    void* memory = ::xc_bmalloc_aligned(alignment, size);
+     RELEASE_BASSERT(memory);
+     return memory;
+ #endif
+@@ -197,7 +198,7 @@
+ #else
+     BUNUSED(mode);
+     BUNUSED(kind);
+-    void* memory = ::aligned_alloc(alignment, size);
++    void* memory = ::xc_bmalloc_aligned(alignment, size);
+     if (memory) [[likely]]
+         memset(memory, 0, size);
+     return memory;
+@@ -221,7 +222,7 @@
+ #else
+     BUNUSED(mode);
+     BUNUSED(kind);
+-    void* memory = ::aligned_alloc(alignment, size);
++    void* memory = ::xc_bmalloc_aligned(alignment, size);
+     RELEASE_BASSERT(memory);
+     memset(memory, 0, size);
+     return memory;
+@@ -245,7 +246,7 @@
+ #else
+     BUNUSED(mode);
+     BUNUSED(kind);
+-    return ::realloc(object, newSize);
++    return ::xc_bmalloc_realloc(object, newSize);
+ #endif
+ }
+ 
+@@ -266,7 +267,7 @@
+ #else
+     BUNUSED(mode);
+     BUNUSED(kind);
+-    void* memory = ::realloc(object, newSize);
++    void* memory = ::xc_bmalloc_realloc(object, newSize);
+     RELEASE_BASSERT(memory);
+     return memory;
+ #endif
+@@ -288,7 +289,7 @@
+     mi_free(object);
+ #else
+     BUNUSED(kind);
+-    ::free(object);
++    ::xc_bmalloc_free(object);
+ #endif
+ }
+ 

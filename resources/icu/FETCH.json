@@ -1,0 +1,9 @@
+{
+  "version": "74.2",
+  "url": "https://github.com/unicode-org/icu/releases/download/release-74-2/icu4c-74_2-data-bin-b.zip",
+  "archiveSHA512": "76cc9a684be584ce2bd674b40191975a7506ef14c9c7a08cfe0a09d28c90e49529a2eb01baf698cf27895bec9f8fdf6b76c1d1bd010607fac04be7d12e954e50",
+  "dataSHA256": "8da022abc2cf7817a79cc046eaa7547b73ade60418f1e93c518e7c4614d186df",
+  "bytes": 30782896,
+  "endianness": "big",
+  "icuLicense": "LICENSE.txt"
+}

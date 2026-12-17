@@ -1,0 +1,6 @@
+{
+  "boringsslRevision": "5298ef99bf2b2d77600b3bb74dd572027bf495be",
+  "origin": "Previously staged Chromium 83.0.4103.116 third_party/boringssl/err_data.c; Google license retained in file.",
+  "validation": "Every entry decoded and compared to pinned crypto/err/*.errordata by prepare-boringssl-errors.py on every build.",
+  "sha256": "1f80a8f5ab232dd05d0a2b69d6de473a6661e863518083603030539ec687a91b"
+}

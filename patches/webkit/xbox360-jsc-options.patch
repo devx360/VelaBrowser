@@ -1,0 +1,11 @@
+--- a/Source/JavaScriptCore/runtime/Options.cpp
++++ b/Source/JavaScriptCore/runtime/Options.cpp
+@@ -1060,7 +1060,7 @@
+ 
+ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+ 
+-#if OS(WINDOWS)
++#if OS(WINDOWS) || OS(XBOX360)
+ // FIXME: Use equalLettersIgnoringASCIICase.
+ inline bool strncasecmp(const char* str1, const char* str2, size_t n)
+ {

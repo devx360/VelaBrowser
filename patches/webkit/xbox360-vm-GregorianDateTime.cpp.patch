@@ -1,0 +1,14 @@
+--- a/Source/WTF/wtf/GregorianDateTime.cpp
++++ b/Source/WTF/wtf/GregorianDateTime.cpp
+@@ -94,7 +94,11 @@
+ #if HAVE(LOCALTIME_R)
+     localtime_r(&localTime, &localTM);
+ #else
++#if OS(XBOX360)
++    localtime_s(&localTM, &localTime);
++#else
+     localtime_s(&localTime, &localTM);
++#endif
+ #endif
+ 
+     m_year = localTM.tm_year + 1900;

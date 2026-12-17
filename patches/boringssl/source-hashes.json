@@ -1,0 +1,130 @@
+{
+  "revision": "5298ef99bf2b2d77600b3bb74dd572027bf495be",
+  "status": "complete-source-unlinked-not-TLS",
+  "hardware_verified": false,
+  "sourceHashes": {
+    "crypto/asn1/time_support.c": {
+      "upstream": "fa3ebae0d50169fab1fe2299594b9b7bd7dcbbc937e7cc0418e50b66177de857",
+      "staged": "b2f994533387cd57d789488dbaf90d0b02fd515f1816cf9cd5a676498a2a530d"
+    },
+    "crypto/bio/socket.c": {
+      "upstream": "edbff7f40d9126576a8a7a4e18f975d471d2f046c8e7a10f85747d18f6b17afa",
+      "staged": "452e2aa9187914806bfdbc486beb0a86a699d3cb4421afed27369c7796c5beff"
+    },
+    "crypto/bytestring/cbs.c": {
+      "upstream": "5d0e46bb540c7e1d3e815fe313e082cb9336abae52cbb83004c98d5b19fe9a2c",
+      "staged": "258fc17dfd169cbaa14570e2b1f04605a1ac4642226f87b76122701c724da9c2"
+    },
+    "crypto/chacha/chacha.c": {
+      "upstream": "0f1847ff51d7e5fc4b8de10a8b5a8c3a742b43408df130db51f887f85ca8fd7c",
+      "staged": "c196ecd3e4999368564f4ecb6674d9d4f8c6eede52bd66e5f750862a682fc22b"
+    },
+    "crypto/err/err.c": {
+      "upstream": "8c64c787f338e4f573970c560a3fd89393a5ec4112ecc686c4bb8fca8252c7bd",
+      "staged": "8216a3fa3dd3bdc5b3bad83f4cf087aac270eaae611aa7c4b3cdcf2a9c120c88"
+    },
+    "crypto/fipsmodule/aes/aes_nohw.c": {
+      "upstream": "7c25ccfc1e55cb8445fd4d37141f65712fdbe40b007652f8f14ea0daa5e79b4e",
+      "staged": "fd7490966e4377dc71e2eb39a1b207d767fec7c07b91a79a9f9f65e0dc4c5437"
+    },
+    "crypto/fipsmodule/bn/bytes.c": {
+      "upstream": "e1a10df70cb15101e102f59f5741ce7b875bf72dbe6186cbf70cb867f11145ec",
+      "staged": "5e8aec051d77c29accac9d0ca26d7b87237d561fe6f428e9b2162d7063dadaa2"
+    },
+    "crypto/fipsmodule/ec/ec.c": {
+      "upstream": "22e348a2393926263e19d7f26d4c4d101fa626831ef00d08a34b43e85272aa3b",
+      "staged": "5a90dd70d3d37c7bd527b63e9e96c2af3b818b933d9ab85dc7ab19484029ba69"
+    },
+    "crypto/fipsmodule/ec/scalar.c": {
+      "upstream": "795c2bf06cba84b830db2a70c8cc965da0ab36a5e4e8d27ebe58627fe6773f18",
+      "staged": "3b1ef6d83227c2e1e4c81b4b0cf3b86c9b48240902e74a7b88dbdbbb30a64206"
+    },
+    "crypto/fipsmodule/ecdsa/ecdsa.c": {
+      "upstream": "ac96df2b66ef4a61199868dd924e418762df7628890896d3562a59d8d80db96f",
+      "staged": "a799daa9dacc82496a65ebe6487c7ef46f442fcab76baf3322ce116ba6bc0260"
+    },
+    "crypto/fipsmodule/modes/gcm.c": {
+      "upstream": "0eb917b1f2a926aae931e19da3a716cc66504523733baecb8f0589388fa9ddf3",
+      "staged": "d0b5cc874632beb9fa690dbf97625a87cc6bdfa4bec7a556efe77cb581bd3acb"
+    },
+    "crypto/fipsmodule/modes/gcm_nohw.c": {
+      "upstream": "30c1dee6868b9cf50eb74beabb0e68eade5ffb0b9fd1f1cdaa495f538fd5945f",
+      "staged": "f217f7a4011e9c8714375d7943a6b19d232a18bc715e1930077092cf07272152"
+    },
+    "crypto/fipsmodule/rand/ctrdrbg.c": {
+      "upstream": "cafd735353eae781bc376b9bf957d856b02b1759a57169a474085b34a3cf38a0",
+      "staged": "750c743655e75eafa47f1f4885c339ad6b09355702ca9bbf350becab5e79a653"
+    },
+    "crypto/fipsmodule/rand/internal.h": {
+      "upstream": "d945e03b84b6d60b5d4648abee920a0199d7db2f8fc16fb5f3981b47152331ca",
+      "staged": "e65c4d1a6a546d6bb81aefeb18039241c0d50f9d0bc7b58476a42b109c1d8796"
+    },
+    "crypto/fipsmodule/sha/sha512.c": {
+      "upstream": "bdaad27d2bd70d20cefc4ad1cab3d50d578745700bfdad878bc3ea24a65d1602",
+      "staged": "0142e36994153abc2e18242c633153516132ef52a7c19b37f36afb276563f8cd"
+    },
+    "crypto/internal.h": {
+      "upstream": "3b57bd780eac5e4f379d5910e1107878c9a98fa49f63c5473892cfd305d05c4f",
+      "staged": "bce6c96705a16595699fb6f152a7521a02441d7e09a2ae3c49f5c085ef4309e1"
+    },
+    "crypto/obj/obj.c": {
+      "upstream": "3cf8170a2e48cbf865fa14408393fc13d346b26b4d85ce51013355f08cb974d6",
+      "staged": "b9cfab6c295a701a9398ca6b625fbd91f309762a9554bbf87bb0b1b3d1e8011b"
+    },
+    "crypto/poly1305/poly1305.c": {
+      "upstream": "264ed19d43d356765afb02dd55eb9a54aa95666e4b0fcb8613613646d73e4663",
+      "staged": "aee8a96a2fc2612adae8a0f9c08d97e46699e5e6cdb5ff5a29699bb387d0a6c2"
+    },
+    "crypto/x509/a_strex.c": {
+      "upstream": "f0aa96d2cd4bbbb0ace875b0469a6dcbf5b333f9e36817e8ac0c6a85318a1f05",
+      "staged": "12efd1105de643fa368ba068635de42450ed60d8fef019051f56408d559b1914"
+    },
+    "crypto/x509/by_dir.c": {
+      "upstream": "11b048a006e0879b38b119f7bb59666f02f670b7359ecc539e8dc45d63ad638e",
+      "staged": "a5526ef9277a44f47c2dd2b605974f1480603940327638ed9c16a8750294d413"
+    },
+    "crypto/x509/by_file.c": {
+      "upstream": "a243fcf6bb00bc297e140ef6f0785416fb68bd720e7b921905edc0138abde63c",
+      "staged": "4f9ca93ccfa339094fc0ebe89d8da0434773ed1e892cd1c21b5aae53bb8c4728"
+    },
+    "include/openssl/base.h": {
+      "upstream": "e1ef3213f28db7f2bfbe884b2ea91a2db444e55970eb3919d45d556bb353d241",
+      "staged": "9f8bc7f4c7c8dc22d38b741097dc4bcd966df2e55690d16b8f2913035276043c"
+    },
+    "include/openssl/bn.h": {
+      "upstream": "d709b4ee6e1dc7f967b9905cd83b6ed5625de1d33dda8ee5d4baee0299297dc2",
+      "staged": "14ff1271d8b1730946ae963a402bff6783abe28700208f5cfda19e690750cb40"
+    },
+    "include/openssl/ssl.h": {
+      "upstream": "30c902dba9dec43ff4a077664a099f69623f0e3adff9e8e5f4944bf6fa9db503",
+      "staged": "f8fe58b8ecaacfc193909f7b50a021c8cc39b79d780742312af66d6123ab5ced"
+    },
+    "ssl/internal.h": {
+      "upstream": "36fdab15d9b0fca7b4096151541a1aca44f25d75359606e24d1df92a021c29bb",
+      "staged": "4af3db49a44d29cd50af98edad709ef2646ef37b9c734c55081c2426dbf0836f"
+    },
+    "ssl/ssl_lib.cc": {
+      "upstream": "090025ee0b6bbc2e759ffab414c2b259f2c3172693342b8a99c8e9fe32d299eb",
+      "staged": "5e518a7a0c89f49d4d6f9197e5c7b10ea5bd35258e2b9fa30af7997b4912025a"
+    },
+    "third_party/fiat/p256.c": {
+      "upstream": "82c25579a714ca635bf09e04ab5c80214f638a541d019b309760b3ce68bd6764",
+      "staged": "d14ccd4652cc53aeea9f61f90bcc1734c4165951450e0a9bcf5d5f94eb6766c7"
+    }
+  },
+  "preservedCompleteFiles": [
+    "crypto/fipsmodule/digest/digests.c",
+    "crypto/fipsmodule/bn/montgomery.c",
+    "crypto/fipsmodule/rsa/rsa.c",
+    "crypto/fipsmodule/rsa/rsa_impl.c",
+    "crypto/fipsmodule/rsa/padding.c",
+    "third_party/fiat/curve25519.c",
+    "crypto/mem.c"
+  ],
+  "remaining": [
+    "platform thread/RNG/time backend",
+    "C++ standard library",
+    "full endian audit and regression",
+    "link and TLS validation"
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "status": "host-test-and-Xdk-compile-only",
+  "checks": [
+    {
+      "name": "xdk-compile",
+      "exit": 0,
+      "command": [
+        "C:\\Program Files (x86)\\Microsoft Xbox 360 SDK\\bin\\win32\\cl.exe",
+        "/nologo",
+        "/c",
+        "/O2",
+        "/MT",
+        "/GS-",
+        "/GR-",
+        "/W4",
+        "/WX",
+        "/D_XBOX",
+        "/DNDEBUG",
+        "C:\\Users\\dev\\Desktop\\Chromium360\\xenochromium\\platform\\xbox360\\runtime\\thread_api.cpp",
+        "/FoC:\\Users\\dev\\Desktop\\Chromium360\\xenochromium\\out\\wpe-runtime-threads\\thread-api.obj"
+      ]
+    },
+    {
+      "name": "host-build",
+      "exit": 0,
+      "command": [
+        "C:\\Program Files (x86)\\Microsoft Visual Studio\\2019\\Professional\\VC\\Tools\\MSVC\\14.29.30133\\bin\\Hostx64\\x64\\cl.exe",
+        "/nologo",
+        "/O2",
+        "/W4",
+        "/WX",
+        "/DXC_RUNTIME_HOST_TEST",
+        "/IC:\\Users\\dev\\Desktop\\Chromium360\\xenochromium\\platform\\xbox360\\runtime",
+        "/FoC:\\Users\\dev\\Desktop\\Chromium360\\xenochromium\\out\\wpe-runtime-threads\\host/",
+        "C:\\Users\\dev\\Desktop\\Chromium360\\xenochromium\\platform\\xbox360\\runtime\\thread_api.cpp",
+        "C:\\Users\\dev\\Desktop\\Chromium360\\xenochromium\\tests\\runtime_threads_test.cpp",
+        "/Fe:C:\\Users\\dev\\Desktop\\Chromium360\\xenochromium\\out\\wpe-runtime-threads\\host\\runtime-tests.exe"
+      ]
+    },
+    {
+      "name": "host-run-0",
+      "exit": 0,
+      "command": [
+        "C:\\Users\\dev\\Desktop\\Chromium360\\xenochromium\\out\\wpe-runtime-threads\\host\\runtime-tests.exe"
+      ]
+    },
+    {
+      "name": "host-run-1",
+      "exit": 0,
+      "command": [
+        "C:\\Users\\dev\\Desktop\\Chromium360\\xenochromium\\out\\wpe-runtime-threads\\host\\runtime-tests.exe"
+      ]
+    },
+    {
+      "name": "host-run-2",
+      "exit": 0,
+      "command": [
+        "C:\\Users\\dev\\Desktop\\Chromium360\\xenochromium\\out\\wpe-runtime-threads\\host\\runtime-tests.exe"
+      ]
+    }
+  ]
+}

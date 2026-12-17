@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xex>
+  <baseaddr addr="0x82000000" />
+  <!-- External socket transport permission; unrelated to TLS verification. -->
+  <privilege id="6" />
+</xex>

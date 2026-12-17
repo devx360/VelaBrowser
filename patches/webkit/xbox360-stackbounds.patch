@@ -1,0 +1,49 @@
+--- a/Source/WTF/wtf/StackBounds.cpp
++++ b/Source/WTF/wtf/StackBounds.cpp
+@@ -21,7 +21,11 @@
+ #include "config.h"
+ #include <wtf/StackBounds.h>
+ 
+-#if OS(DARWIN)
++#if OS(XBOX360)
++
++/* Xbox stack bounds come from the per-thread processor control region in r13. */
++
++#elif OS(DARWIN)
+ 
+ #include <pthread.h>
+ 
+@@ -50,7 +54,32 @@
+ 
+ namespace WTF {
+ 
+-#if OS(DARWIN)
++#if OS(XBOX360)
++
++StackBounds StackBounds::currentThreadStackBoundsInternal()
++{
++    unsigned long pcrPointer = 0;
++    __asm__ volatile("mr %0, 13" : "=r"(pcrPointer));
++    if (!pcrPointer || (pcrPointer & 3u))
++        __builtin_trap();
++
++    volatile const unsigned char* pcr = reinterpret_cast<volatile const unsigned char*>(pcrPointer);
++    const unsigned long stackBase = *reinterpret_cast<volatile const unsigned long*>(pcr + 0x70);
++    const unsigned long stackLimit = *reinterpret_cast<volatile const unsigned long*>(pcr + 0x74);
++    const unsigned long currentThread = *reinterpret_cast<volatile const unsigned long*>(pcr + 0x100);
++
++    if (!currentThread || (currentThread & 3u) || stackBase <= stackLimit)
++        __builtin_trap();
++    const unsigned long span = stackBase - stackLimit;
++    if (span < 64u * 1024u || span > 16u * 1024u * 1024u)
++        __builtin_trap();
++    if ((stackBase & 0xffffu) || (stackLimit & 0xffffu))
++        __builtin_trap();
++
++    return StackBounds { reinterpret_cast<void*>(stackBase), reinterpret_cast<void*>(stackLimit) };
++}
++
++#elif OS(DARWIN)
+ 
+ StackBounds StackBounds::newThreadStackBounds(PlatformThreadHandle thread)
+ {

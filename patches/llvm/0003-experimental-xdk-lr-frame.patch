@@ -1,0 +1,46 @@
+diff --git a/llvm/lib/Target/PowerPC/PPCFrameLowering.cpp b/llvm/lib/Target/PowerPC/PPCFrameLowering.cpp
+index 1f93d34f8..12741aa14 100644
+--- a/llvm/lib/Target/PowerPC/PPCFrameLowering.cpp
++++ b/llvm/lib/Target/PowerPC/PPCFrameLowering.cpp
+@@ -40,7 +40,17 @@ EnablePEVectorSpills("ppc-enable-pe-vector-spills",
+                      cl::desc("Enable spills in prologue to vector registers."),
+                      cl::init(false), cl::Hidden);
+ 
+-static unsigned computeReturnSaveOffset(const PPCSubtarget &STI) {
++static cl::opt<bool> XboxXdkFrame(
++    "ppc-xbox-xdk-frame", cl::Hidden, cl::init(false),
++    cl::desc("Experimentally use the XDK LR slot on Xbox PPC32"));
++
++static bool usesXboxXdkFrame(const PPCSubtarget &STI) {
++  return XboxXdkFrame && STI.getTargetTriple().isXbox360() && !STI.isPPC64();
++}
++
++static int64_t computeReturnSaveOffset(const PPCSubtarget &STI) {
++  if (usesXboxXdkFrame(STI))
++    return -8;
+   if (STI.isAIXABI())
+     return STI.isPPC64() ? 16 : 8;
+   // SVR4 ABI:
+@@ -2000,6 +2010,11 @@ void PPCFrameLowering::determineCalleeSaves(MachineFunction &MF,
+   const bool isPPC64 = Subtarget.isPPC64();
+   MachineFrameInfo &MFI = MF.getFrameInfo();
+ 
++  // Unlike SVR4, the XDK LR slot is inside this function's frame. Reserve
++  // the top eight bytes so locals cannot overwrite the saved return address.
++  if (usesXboxXdkFrame(Subtarget) && FI->mustSaveLR())
++    MFI.CreateFixedObject(8, -8, false);
++
+   // If the frame pointer save index hasn't been defined yet.
+   if (!FPSI && needsFP(MF)) {
+     // Find out what the fix offset of the frame pointer save area.
+@@ -2164,6 +2179,10 @@ void PPCFrameLowering::processFunctionBeforeFrameFinalized(MachineFunction &MF,
+ 
+   int64_t LowerBound = 0;
+ 
++  // Keep all callee saves below the XDK LR reservation, including FP/BP.
++  if (usesXboxXdkFrame(Subtarget) && PFI->mustSaveLR())
++    LowerBound = -8;
++
+   // Take into account stack space reserved for tail calls.
+   int TCSPDelta = 0;
+   if (MF.getTarget().Options.GuaranteedTailCallOpt &&

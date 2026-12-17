@@ -1,0 +1,11 @@
+--- a/Source/JavaScriptCore/API/JSBase.cpp
++++ b/Source/JavaScriptCore/API/JSBase.cpp
+@@ -182,7 +182,7 @@
+     GCActivityCallback::s_shouldCreateGCTimer = false;
+ }
+ 
+-#if !OS(DARWIN) && !OS(WINDOWS)
++#if USE(PTHREADS) && !OS(DARWIN)
+ bool JSConfigureSignalForGC(int signal)
+ {
+     if (g_wtfConfig.isThreadSuspendResumeSignalConfigured)

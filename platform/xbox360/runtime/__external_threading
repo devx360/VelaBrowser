@@ -1,0 +1,47 @@
+#pragma once
+#include <__config>
+#include <__chrono/duration.h>
+#include "thread_api.h"
+_LIBCPP_BEGIN_NAMESPACE_STD
+using __libcpp_mutex_t = void*;
+using __libcpp_recursive_mutex_t = void*;
+using __libcpp_condvar_t = void*;
+using __libcpp_exec_once_flag = unsigned long;
+using __libcpp_thread_t = xc_rt_thread;
+using __libcpp_thread_id = unsigned long;
+using __libcpp_tls_key = unsigned long;
+using __libcpp_timespec_t = xc_rt_timespec;
+#define _LIBCPP_MUTEX_INITIALIZER nullptr
+#define _LIBCPP_CONDVAR_INITIALIZER nullptr
+#define _LIBCPP_EXEC_ONCE_INITIALIZER 0
+#define _LIBCPP_NULL_THREAD {}
+#define _LIBCPP_TLS_DESTRUCTOR_CC
+inline int __libcpp_mutex_lock(void **m) { return xc_rt_mutex_lock(m); }
+inline bool __libcpp_mutex_trylock(void **m) { return xc_rt_mutex_trylock(m) == 0; }
+inline int __libcpp_mutex_unlock(void **m) { return xc_rt_mutex_unlock(m); }
+inline int __libcpp_mutex_destroy(void **m) { return xc_rt_mutex_destroy(m); }
+inline int __libcpp_recursive_mutex_init(void **m) { *m = nullptr; return 0; }
+inline int __libcpp_recursive_mutex_lock(void **m) { return xc_rt_mutex_lock(m); }
+inline bool __libcpp_recursive_mutex_trylock(void **m) { return xc_rt_mutex_trylock(m) == 0; }
+inline int __libcpp_recursive_mutex_unlock(void **m) { return xc_rt_mutex_unlock(m); }
+inline int __libcpp_recursive_mutex_destroy(void **m) { return xc_rt_mutex_destroy(m); }
+inline int __libcpp_condvar_signal(void **c) { return xc_rt_cond_signal(c, 0); }
+inline int __libcpp_condvar_broadcast(void **c) { return xc_rt_cond_signal(c, 1); }
+inline int __libcpp_condvar_wait(void **c, void **m) { return xc_rt_cond_wait(c, m, nullptr); }
+inline int __libcpp_condvar_timedwait(void **c, void **m, xc_rt_timespec *t) { return xc_rt_cond_wait(c, m, t); }
+inline int __libcpp_condvar_destroy(void **c) { return xc_rt_cond_destroy(c); }
+inline int __libcpp_execute_once(unsigned long *s, void (*f)()) { return xc_rt_once(s, f); }
+inline bool __libcpp_thread_id_equal(unsigned long a, unsigned long b) { return a == b; }
+inline bool __libcpp_thread_id_less(unsigned long a, unsigned long b) { return a < b; }
+inline bool __libcpp_thread_isnull(const xc_rt_thread *t) { return !t->handle; }
+inline int __libcpp_thread_create(xc_rt_thread *t, void *(*f)(void*), void *p) { return xc_rt_thread_create(t, f, p); }
+inline unsigned long __libcpp_thread_get_current_id() { return xc_rt_thread_id(); }
+inline unsigned long __libcpp_thread_get_id(const xc_rt_thread *t) { return t->id; }
+inline int __libcpp_thread_join(xc_rt_thread *t) { return xc_rt_thread_join(t); }
+inline int __libcpp_thread_detach(xc_rt_thread *t) { return xc_rt_thread_detach(t); }
+inline void __libcpp_thread_yield() { xc_rt_yield(); }
+inline void __libcpp_thread_sleep_for(const chrono::nanoseconds &n) { xc_rt_sleep_ns(n.count()); }
+inline int __libcpp_tls_create(unsigned long *k, void (*d)(void*)) { return xc_rt_tls_create(k, d); }
+inline void *__libcpp_tls_get(unsigned long k) { return xc_rt_tls_get(k); }
+inline int __libcpp_tls_set(unsigned long k, void *p) { return xc_rt_tls_set(k, p); }
+_LIBCPP_END_NAMESPACE_STD

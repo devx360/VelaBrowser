@@ -1,0 +1,37 @@
+--- a/Source/WTF/wtf/MappedFileData.h
++++ b/Source/WTF/wtf/MappedFileData.h
+@@ -28,6 +28,9 @@
+ #include <cstdint>
+ #include <span>
+ #include <wtf/Forward.h>
++#if OS(XBOX360)
++#include <wtf/Vector.h>
++#endif
+ #include <wtf/Platform.h>
+ 
+ #if HAVE(MMAP)
+@@ -66,7 +69,12 @@
+ 
+     explicit operator bool() const { return m_isValid; }
+ 
+-#if HAVE(MMAP)
++#if OS(XBOX360)
++    explicit MappedFileData(Vector<uint8_t>&& data) : m_xboxData(WTF::move(data)), m_isValid(true) { }
++    size_t size() const { return m_xboxData.size(); }
++    std::span<const uint8_t> span() const { return m_xboxData.span(); }
++    std::span<uint8_t> mutableSpan() { return m_xboxData.mutableSpan(); }
++#elif HAVE(MMAP)
+     explicit MappedFileData(MmapSpan<uint8_t>&&);
+ 
+     [[nodiscard]] std::span<uint8_t> leakHandle() { return m_fileData.leakSpan(); }
+@@ -83,7 +91,9 @@
+ #endif
+ 
+ private:
+-#if HAVE(MMAP)
++#if OS(XBOX360)
++    Vector<uint8_t> m_xboxData;
++#elif HAVE(MMAP)
+     MmapSpan<uint8_t> m_fileData;
+ #elif OS(WINDOWS)
+     std::span<uint8_t> m_fileData;

@@ -1,0 +1,28 @@
+--- a/Source/WTF/wtf/PageBlock.cpp
++++ b/Source/WTF/wtf/PageBlock.cpp
+@@ -25,6 +25,9 @@
+ 
+ #include "config.h"
+ #include <wtf/PageBlock.h>
++#if OS(XBOX360)
++#include "vm_api.h"
++#endif
+ 
+ #if OS(UNIX)
+ #include <unistd.h>
+@@ -39,7 +42,14 @@
+ 
+ static size_t s_pageSize;
+ 
+-#if OS(UNIX)
++#if OS(XBOX360)
++
++inline size_t systemPageSize()
++{
++    return xc_rt_vm_page_size();
++}
++
++#elif OS(UNIX)
+ 
+ inline size_t systemPageSize()
+ {

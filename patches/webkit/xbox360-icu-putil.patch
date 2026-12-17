@@ -1,0 +1,41 @@
+--- a/icu/source/common/putil.cpp
++++ b/icu/source/common/putil.cpp
+@@ -45,6 +45,9 @@
+ 
+ // First, the platform type. Need this for U_PLATFORM.
+ #include "unicode/platform.h"
++#if defined(_XBOX)
++#include "locale_api.h"
++#endif
+ 
+ #if U_PLATFORM == U_PF_MINGW && defined __STRICT_ANSI__
+ /* tzset isn't defined in strict ANSI on MinGW. */
+@@ -56,7 +59,7 @@
+  */
+ #include <time.h>
+ 
+-#if !U_PLATFORM_USES_ONLY_WIN32_API
++#if U_PLATFORM_IMPLEMENTS_POSIX
+ #include <sys/time.h>
+ #endif
+ 
+@@ -191,7 +194,7 @@
+   functions).
+   ---------------------------------------------------------------------------*/
+ 
+-#if U_PLATFORM_USES_ONLY_WIN32_API || U_PLATFORM == U_PF_OS400
++#if U_PLATFORM_USES_ONLY_WIN32_API || U_PLATFORM == U_PF_OS400 || defined(_XBOX)
+ #   undef U_POSIX_LOCALE
+ #else
+ #   define U_POSIX_LOCALE    1
+@@ -1690,7 +1693,9 @@
+ U_CAPI const char* U_EXPORT2
+ uprv_getDefaultLocaleID()
+ {
+-#if U_POSIX_LOCALE
++#if defined(_XBOX)
++    return xc_runtime_default_locale();
++#elif U_POSIX_LOCALE
+ /*
+   Note that:  (a '!' means the ID is improper somehow)
+      LC_ALL  ---->     default_loc          codepage

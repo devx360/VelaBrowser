@@ -1,0 +1,19 @@
+{
+  "observed_date": "2026-10-08",
+  "compiler": "C:\\Program Files (x86)\\Microsoft Xbox 360 SDK\\bin\\win32\\cl.exe",
+  "compiler_banner_version": "16.00.11886.00 for PowerPC",
+  "arguments": ["/nologo", "/Zs", "/TP", "<probe.cpp>"],
+  "scope": "Headerless syntax checks only; not object generation, linking, ABI execution or console testing",
+  "probe_directory": "C:\\Users\\dev\\AppData\\Local\\Temp\\chromium360-audit-a8141daf6d214344910cf677bc884a3d",
+  "results": [
+    {"name": "baseline", "input": "int f(int x) { return x + 1; }", "exit_code": 0},
+    {"name": "sizes", "input": "typedef char p32[sizeof(void*) == 4 ? 1 : -1]; typedef char l32[sizeof(long) == 4 ? 1 : -1]; typedef char ll64[sizeof(__int64) == 8 ? 1 : -1];", "exit_code": 0},
+    {"name": "lambda", "input": "int f() { auto x = []() { return 3; }; return x(); }", "exit_code": 0},
+    {"name": "static_assert", "input": "static_assert(sizeof(void*) == 4, \"pointer\");", "exit_code": 0},
+    {"name": "constexpr", "input": "constexpr int f() { return 3; }", "exit_code": 2},
+    {"name": "variadic", "input": "template<class... T> struct Pack {}; Pack<int,char> x;", "exit_code": 2},
+    {"name": "noexcept", "input": "void f() noexcept {}", "exit_code": 2},
+    {"name": "alias", "input": "template<class T> using Identity = T; Identity<int> x;", "exit_code": 2},
+    {"name": "thread_local", "input": "thread_local int x;", "exit_code": 2}
+  ]
+}

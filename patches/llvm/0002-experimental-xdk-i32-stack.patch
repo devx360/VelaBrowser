@@ -1,0 +1,67 @@
+diff --git a/llvm/lib/Target/PowerPC/PPCISelLowering.cpp b/llvm/lib/Target/PowerPC/PPCISelLowering.cpp
+index 16491a145..0418154ce 100644
+--- a/llvm/lib/Target/PowerPC/PPCISelLowering.cpp
++++ b/llvm/lib/Target/PowerPC/PPCISelLowering.cpp
+@@ -4248,6 +4248,46 @@ SDValue PPCTargetLowering::LowerFormalArguments(
+                                      InVals);
+ }
+ 
++// Experimental, deliberately narrow XDK interop switch. This adjusts only
++// overflow slots of homogeneous, unsplit i32 C signatures. It is NOT a full
++// Xbox ABI (callee-saved GPR width, varargs and mixed signatures remain open).
++static cl::opt<bool> XboxXdkI32Stack(
++    "ppc-xbox-xdk-i32-stack", cl::Hidden, cl::init(false),
++    cl::desc("Use XDK stack slots for homogeneous i32 Xbox C signatures"));
++
++template <class Arg>
++static void adjustXboxI32Stack(const PPCSubtarget &ST, CallingConv::ID CC,
++                              bool IsVarArg, const SmallVectorImpl<Arg> &Args,
++                              SmallVectorImpl<CCValAssign> &Locs,
++                              CCState &State) {
++  if (!XboxXdkI32Stack || !ST.getTargetTriple().isXbox360() ||
++      CC != CallingConv::C || IsVarArg || Args.empty())
++    return;
++  for (const auto &A : Args)
++    if (A.VT != MVT::i32 || A.Flags.isSplit() || A.Flags.isByVal() ||
++        A.Flags.isSRet() || A.Flags.isNest() || A.Flags.isInAlloca())
++      return;
++  // Do not reinterpret a signature the generated CC lowered unexpectedly.
++  if (Locs.size() != Args.size())
++    return;
++  for (const auto &VA : Locs)
++    if (VA.getValVT() != MVT::i32 || VA.getLocVT() != MVT::i32 ||
++        VA.needsCustom() || (VA.isMemLoc() && VA.getValNo() < 8))
++      return;
++  unsigned Required = State.getStackSize();
++  for (auto &VA : Locs) {
++    if (!VA.isMemLoc())
++      continue;
++    // XDK oracle: ninth i32 at SP+0x54, then one 8-byte slot per arg.
++    unsigned Offset = 0x54 + (VA.getValNo() - 8) * 8;
++    VA = CCValAssign::getMem(VA.getValNo(), VA.getValVT(), Offset,
++                            VA.getLocVT(), VA.getLocInfo());
++    Required = std::max(Required, Offset + 4);
++  }
++  if (Required > State.getStackSize())
++    State.AllocateStack(Required - State.getStackSize(), Align(4));
++}
++
+ SDValue PPCTargetLowering::LowerFormalArguments_32SVR4(
+     SDValue Chain, CallingConv::ID CallConv, bool isVarArg,
+     const SmallVectorImpl<ISD::InputArg> &Ins, const SDLoc &dl,
+@@ -4304,6 +4344,7 @@ SDValue PPCTargetLowering::LowerFormalArguments_32SVR4(
+     CCInfo.PreAnalyzeFormalArguments(Ins);
+ 
+   CCInfo.AnalyzeFormalArguments(Ins, CC_PPC32_SVR4);
++  adjustXboxI32Stack(Subtarget, CallConv, isVarArg, Ins, ArgLocs, CCInfo);
+   CCInfo.clearWasPPCF128();
+ 
+   for (unsigned i = 0, e = ArgLocs.size(); i != e; ++i) {
+@@ -6065,6 +6106,7 @@ SDValue PPCTargetLowering::LowerCall_32SVR4(
+   } else {
+     // All arguments are treated the same.
+     CCInfo.AnalyzeCallOperands(Outs, CC_PPC32_SVR4);
++    adjustXboxI32Stack(Subtarget, CallConv, IsVarArg, Outs, ArgLocs, CCInfo);
+   }
+   CCInfo.clearWasPPCF128();
+ 

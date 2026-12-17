@@ -1,0 +1,11 @@
+--- a/Source/WTF/wtf/Threading.h
++++ b/Source/WTF/wtf/Threading.h
+@@ -177,7 +177,7 @@
+ 
+ #if OS(DARWIN)
+     using PlatformSuspendError = kern_return_t;
+-#elif USE(PTHREADS)
++#elif USE(PTHREADS) || OS(XBOX360)
+     using PlatformSuspendError = int;
+ #elif OS(WINDOWS)
+     using PlatformSuspendError = DWORD;

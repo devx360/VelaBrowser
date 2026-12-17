@@ -1,0 +1,267 @@
+[
+  {
+    "path": "xkelib\\stdafx.cpp",
+    "bytes": 294,
+    "sha256": "1CDF0D0E0D6DCDA0801809AB3E423A9E99ACA30B76E580EC4D6B02A808DB7A9D"
+  },
+  {
+    "path": "xkelib\\stdafx.h",
+    "bytes": 334,
+    "sha256": "87125CFCE5B0E66BEB7B0F52996BDA8EE94BF634ED35DFA922C11CD70C9EF2EB"
+  },
+  {
+    "path": "xkelib\\xkelib\\exttypes.h",
+    "bytes": 3020,
+    "sha256": "FC9F684961BED1D53593EE824E46B9C39FF75CB84946701B3C2BF40A27A9EDA8"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernelext.exp",
+    "bytes": 120492,
+    "sha256": "5CEB5466D85A3C97DFEF5E2354AB68B7C2908F129EE614DAF60AA4170BD6B59D"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernelext.lib",
+    "bytes": 213170,
+    "sha256": "7DFBB133437FD5150810DC5FFE0FAC866DEC688163D0978E50FB3E1B100ED4CD"
+  },
+  {
+    "path": "xkelib\\xkelib\\readme.txt",
+    "bytes": 2265,
+    "sha256": "6FF8A2F6C996A6F225ECD18BA313A2C84B3DC23542733B52B18078B749293E23"
+  },
+  {
+    "path": "xkelib\\xkelib\\syssock.h",
+    "bytes": 5919,
+    "sha256": "A99EF657E42E666A04C0EE1162851844177F8F6BA28D0D42E4BDA8DE45CB5083"
+  },
+  {
+    "path": "xkelib\\xkelib\\xamext.exp",
+    "bytes": 219807,
+    "sha256": "473B9C1995604BFC45890D1D17C4B2DA97B8FF8785906CBE027544B0CA1D8C57"
+  },
+  {
+    "path": "xkelib\\xkelib\\xamext.lib",
+    "bytes": 369822,
+    "sha256": "CAE75F3EC4676AF266E316694AC21A79B8BDE22F92617DD3ECB60DF8AB24D15F"
+  },
+  {
+    "path": "xkelib\\xkelib\\xapiext.h",
+    "bytes": 1921,
+    "sha256": "40C99E8E39685E00E543E8FA35013C6760D04BA9EDDE81C1FBB355F3C450E0CC"
+  },
+  {
+    "path": "xkelib\\xkelib\\xkelib.h",
+    "bytes": 608,
+    "sha256": "557B65E6CAFF1397F8C168091C60A4B3C89E33E1B557E6577BA4B2B1C43BBF78"
+  },
+  {
+    "path": "xkelib\\xkelib\\xkelib.vcxproj",
+    "bytes": 8111,
+    "sha256": "8AD99C854F77E4D1D74CB1EC5ACFD75CE726C34865A015B47F3860943CCBA718"
+  },
+  {
+    "path": "xkelib\\xkelib\\xkelib.vcxproj.filters",
+    "bytes": 3474,
+    "sha256": "3E616984DF3D8ADB43E355330155F9D9B26F9FE14B3DE512D82D6BAB62C8964E"
+  },
+  {
+    "path": "xkelib\\xkelib\\xkelib.vcxproj.user",
+    "bytes": 143,
+    "sha256": "F2F2E1EBB09BB88B3BC3F57677A31E0AE1B50CAD9D5826E00D6B2FCFF887974F"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernel\\_kernelext.h",
+    "bytes": 29802,
+    "sha256": "00C4C73B11E44584B042FDBEB118F0A71DF0445ECA487823E5E81DAA7299ADBE"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernel\\console_type.h",
+    "bytes": 597,
+    "sha256": "DFADF708165424F7BEF3930CAA845FE4EB67C5A87C2D7046ECA1653EF8155EB9"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernel\\keFileInfo.h",
+    "bytes": 6183,
+    "sha256": "168500FC030E479FB4F4DEDA46578280CF055DAA42BFB3FA102A9BB24E92A4EE"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernel\\keNand.h",
+    "bytes": 802,
+    "sha256": "3C1445B3AAEF6A040EB0C27BB276985F07F445F8B7D0189077B4E985778D1F72"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernel\\kePrivateStructs.h",
+    "bytes": 23687,
+    "sha256": "17BDC0119ACA1A342C5F4A9CA4777523EF978976F1C3FD567A69E2700F445864"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernel\\kernelext20871.0.def",
+    "bytes": 24496,
+    "sha256": "1C06A62C7135CD8E6458B884C889D1C0248711126B96E9B8073DB2AADD2B7B74"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernel\\kernelext21119.0.def",
+    "bytes": 24496,
+    "sha256": "313FE432183E94CA88F2C5FD62459F905FF93E8FFEDC0E86E973444937153286"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernel\\kernelext21173.0.def",
+    "bytes": 25039,
+    "sha256": "68C4950CC3A3A11C456AFF68681F9B16384B05C317FDC46DB909810600CE311C"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernel\\kernelext21250.0.def",
+    "bytes": 25104,
+    "sha256": "FCB7F772E147AE9CFB9607A789E7AE5C6EA9EF7B1234F43A22D57555E27C4781"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernel\\keSmc.h",
+    "bytes": 3320,
+    "sha256": "218108949032363AE355405C0D043C5677F19B0DCE5DBAD42448A32BC3D85347"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernel\\keXConfig.h",
+    "bytes": 30222,
+    "sha256": "D8B1E9E85D8ECFA0A9BB85A02529988AF7BF607EF2926902F19C50CFFE8A50E1"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernel\\keXeCrypt.h",
+    "bytes": 19225,
+    "sha256": "CFF28D95F28C68E7FA349A78D47A5A177BF923783ECD617AD77C6BC58848CD3F"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernel\\keXeKeys.h",
+    "bytes": 4931,
+    "sha256": "72129E561502A5DAED16D1C008A7171F8976B555A4C8439194D7D5A6867AA5D8"
+  },
+  {
+    "path": "xkelib\\xkelib\\kernel\\keXexInfo.h",
+    "bytes": 17620,
+    "sha256": "72EC7314ADC1ACCD3B05467D1D57F13AB9B80A0E381E68FD8C151558C33BCF18"
+  },
+  {
+    "path": "xkelib\\xkelib\\xam\\_xamext.h",
+    "bytes": 33685,
+    "sha256": "A1B7A45C7C1A4067B5798F576B829F0456A0AFD26040B5BBF05930E49B8EBBA0"
+  },
+  {
+    "path": "xkelib\\xkelib\\xam\\xamext20871.0.def",
+    "bytes": 48279,
+    "sha256": "DEDA057B499C2C8795DD155D46D6A59E308B00E288E3A57824025BE8F3D16401"
+  },
+  {
+    "path": "xkelib\\xkelib\\xam\\xamext21119.0.def",
+    "bytes": 48279,
+    "sha256": "306D662BD136A293449459EB303B510DF7819BA4D24D7B1AE3A65291614E24B5"
+  },
+  {
+    "path": "xkelib\\xkelib\\xam\\xamext21173.0.def",
+    "bytes": 49815,
+    "sha256": "F8C4291BA66B9643F2AE84AD2B2E8A2575969681010B1A3AFA88395B4AD44F08"
+  },
+  {
+    "path": "xkelib\\xkelib\\xam\\xamext21250.0.def",
+    "bytes": 51733,
+    "sha256": "8BD2E1FFC490E6D147884D75640BB1AC968C019862D5CECA43D363949D98BC77"
+  },
+  {
+    "path": "xkelib\\xkelib\\xam\\xamNet.h",
+    "bytes": 23613,
+    "sha256": "A3000EDD75067B1CF230A3F25BED0F0EDC1AAEB739784DB2843549A1D2FB293A"
+  },
+  {
+    "path": "xkelib\\xkelib\\xam\\xamTask.h",
+    "bytes": 3527,
+    "sha256": "E1714BBFC816D15AEBC86DBD2DA0141DF8209B5831C2EA98F93264D451C15394"
+  },
+  {
+    "path": "xkelib\\xkelib\\xam\\xamXContent.h",
+    "bytes": 15493,
+    "sha256": "5883E75283E47AD9C51CB74913B3DC0C3E8B2541F1B83D553A68ED4AF203704C"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\_readme.txt",
+    "bytes": 988,
+    "sha256": "C9DF923429AFD34DDCBD5C1A6947FE5F0B211D392BC05E9045FEED45DC862F62"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\_runit.bat",
+    "bytes": 735,
+    "sha256": "3F506A69D0D0355D552CAD501D9BCA6A78AE79FF12627290191E88F1908F058F"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\deffix.exe",
+    "bytes": 19456,
+    "sha256": "928B00714EF876C6D905B019C75DAF8FCB4A16DC4053DB904911A5D6C47B2D9E"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\dump_libheader_multidrop.bat",
+    "bytes": 983,
+    "sha256": "51FAE2C7A4F496FDF64C88C833AD7130C1B61092519742C2A96EFCCF1EC3C8E3"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\dump_libheader.bat",
+    "bytes": 1757,
+    "sha256": "3C47D9B4D748318ACD165C7902F45F51DA644D1B6BF2D4B112DFA1213FA49768"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\list_exports_for_lib.idc",
+    "bytes": 994,
+    "sha256": "F03401AE503BCA0566EB3F02065B36BF89AC8FDF484F274885DD530C324D4305"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\manuals_kernel.txt",
+    "bytes": 152,
+    "sha256": "1141458A6E38C1D6C91EB5A60AABC93BB6DDCE939368F700491BBD58562C3DDC"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\manuals_xam.txt",
+    "bytes": 2399,
+    "sha256": "854284EF1FB95AE17D9C71C34E97F2E77AB1FCB09E80371FF8D62243C7CA4A11"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\deffix\\deffix.sln",
+    "bytes": 885,
+    "sha256": "2F55BAF4869C8958BB62D047FB84117A0F2E40E11459B16E0DD57466B68F6554"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\deffix\\deffix\\deffix.cpp",
+    "bytes": 5333,
+    "sha256": "D30268720859B783A8D95F5DA673D9F43C75D6D1308CF3F6FE52AB920CC12C2D"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\deffix\\deffix\\deffix.vcxproj",
+    "bytes": 4264,
+    "sha256": "8624B79586EA885DDCE51FB7BDE994FF0A022B81626AAE76F9075ECBB8EA75F8"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\deffix\\deffix\\deffix.vcxproj.filters",
+    "bytes": 1440,
+    "sha256": "DC1FEB4081412767DF51283A57318A12BE282C9958516F7E243F315AA070D52B"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\deffix\\deffix\\stdafx.cpp",
+    "bytes": 293,
+    "sha256": "25FF4A67F7E6037AE83AF94E4A6A99DD1A0185C90CDF7C2494E3C5790C3EDD84"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\deffix\\deffix\\stdafx.h",
+    "bytes": 208,
+    "sha256": "C4E72D92B0BF183FF9D751595ED06A6AD43D3CBD26A4089011533ED63659DB6C"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\deffix\\deffix\\types.h",
+    "bytes": 787,
+    "sha256": "E6B3126B66DB108B0403BB3E577B8014EA24A64E3AD8ADC8E27CA23F6DF94C38"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\deffix\\deffix\\util.cpp",
+    "bytes": 1483,
+    "sha256": "1FC2C0327424FF449785C1446701E870C68AB45A669FA11518B490FA7EA654AB"
+  },
+  {
+    "path": "xkelib\\xkelib\\_tools\\deffix\\deffix\\util.h",
+    "bytes": 111,
+    "sha256": "4E88B2CA6C273361CEBA2A9DE8C1AD9EEECE965C249E8C8A6D0B17C6EF52F26C"
+  }
+]

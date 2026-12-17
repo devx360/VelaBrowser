@@ -1,0 +1,11 @@
+--- a/Source/WTF/wtf/SafeStrerror.cpp
++++ b/Source/WTF/wtf/SafeStrerror.cpp
+@@ -41,7 +41,7 @@
+ 
+ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
+ 
+-#if OS(WINDOWS)
++#if OS(WINDOWS) || OS(XBOX360)
+     strerror_s(cstringBuffer.data(), cstringBuffer.size(), errnum);
+ #else
+     auto ret = strerror_r(errnum, cstringBuffer.data(), cstringBuffer.size());

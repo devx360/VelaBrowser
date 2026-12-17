@@ -1,0 +1,21 @@
+--- a/Source/bmalloc/bmalloc/SpinBackoff.h
++++ b/Source/bmalloc/bmalloc/SpinBackoff.h
+@@ -30,6 +30,9 @@
+ #ifdef __cplusplus
+ 
+ #include "BPlatform.h"
++#if BOS(XBOX360)
++#include "thread_api.h"
++#endif
+ 
+ #if BOS(DARWIN)
+ #include <mach/mach_traps.h>
+@@ -78,6 +81,8 @@
+         // SwitchToThread only yields to threads on the same processor
+         if (!SwitchToThread())
+             Sleep(0);
++#elif BOS(XBOX360)
++        xc_rt_yield();
+ #else
+         struct timespec minimalSleep { 0, 1 };
+         nanosleep(&minimalSleep, nullptr);

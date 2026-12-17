@@ -1,0 +1,11 @@
+--- a/generate-inspector-protocol-bindings.py
++++ b/generate-inspector-protocol-bindings.py
+@@ -234,7 +234,7 @@
+             temporary_input_file.write(output)
+             temporary_input_file.close()
+ 
+-            subprocess.check_call(["perl", os.path.join(os.path.dirname(__file__), "codegen", "preprocess.pl"), "--input", temporary_input_filepath, "--defines", protocol.condition_flags, "--output", temporary_output_filepath])
++            subprocess.check_call(['D:\\xenochromium-toolchain\\build-msvc-clean\\bin\\clang.exe', "-E", "-P", "-x", "c++", "-C", "-ffreestanding", *["-D" + flag for flag in protocol.condition_flags.split()], temporary_input_filepath, "-o", temporary_output_filepath])
+ 
+             temporary_output_file = open(temporary_output_filepath, "r")
+             output = temporary_output_file.read()

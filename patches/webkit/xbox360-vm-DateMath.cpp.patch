@@ -1,0 +1,14 @@
+--- a/Source/WTF/wtf/DateMath.cpp
++++ b/Source/WTF/wtf/DateMath.cpp
+@@ -125,7 +125,11 @@
+ #if HAVE(LOCALTIME_R)
+     localtime_r(localTime, localTM);
+ #else
++#if OS(XBOX360)
++    localtime_s(localTM, localTime);
++#else
+     localtime_s(localTime, localTM);
++#endif
+ #endif
+ }
+ #endif

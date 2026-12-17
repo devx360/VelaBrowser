@@ -1,0 +1,15 @@
+--- a/Source/bmalloc/bmalloc/BPlatform.h
++++ b/Source/bmalloc/bmalloc/BPlatform.h
+@@ -70,7 +70,11 @@
+ #define BOS_FREEBSD 1
+ #endif
+ 
+-#if defined(WIN32) || defined(_WIN32)
++#if defined(_XBOX)
++#define BOS_XBOX360 1
++#endif
++
++#if (defined(WIN32) || defined(_WIN32)) && !BOS(XBOX360)
+ #define BOS_WINDOWS 1
+ #endif
+ 

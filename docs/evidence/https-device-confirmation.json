@@ -1,0 +1,14 @@
+{
+  "failures": 0,
+  "downloads": {
+    "example.com": 577,
+    "www.youtube.com": 946972,
+    "www.wikipedia.org": 122197
+  },
+  "evidence": "User-provided device log and matching HTML inspected 2026-10-10",
+  "ecChecks": 45,
+  "status": "device-verified",
+  "tls": "TLSv1.3",
+  "xexSha256": "149c6d71fe3c1a1641818ac5cb28303d3d591797874379566287740125536099",
+  "drbgChecks": 1200
+}

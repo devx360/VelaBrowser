@@ -1,0 +1,16 @@
+--- a/libcxx/src/string.cpp
++++ b/libcxx/src/string.cpp
+@@ -53,6 +53,7 @@
+ 
+ template string operator+ <char, char_traits<char>, allocator<char>>(char const*, string const&);
+ 
++#if !defined(_XBOX)
+ namespace {
+ 
+ inline void throw_from_string_out_of_range(const string& func) {
+@@ -344,4 +345,5 @@
+ wstring to_wstring(long double val) { return as_string(get_swprintf(), initial_string<wstring>()(), L"%Lf", val); }
+ #endif
+ 
++#endif // Numeric string conversion exports remain unavailable on Xbox.
+ _LIBCPP_END_NAMESPACE_STD

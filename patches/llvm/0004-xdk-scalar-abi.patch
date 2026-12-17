@@ -1,0 +1,618 @@
+diff --git a/clang/lib/Basic/Targets/PPC.h b/clang/lib/Basic/Targets/PPC.h
+index 3cd0fcad1..afbe156b6 100644
+--- a/clang/lib/Basic/Targets/PPC.h
++++ b/clang/lib/Basic/Targets/PPC.h
+@@ -435,11 +435,22 @@ public:
+       LongDoubleFormat = &llvm::APFloat::IEEEdouble();
+     }
+ 
++    if (Triple.isXbox360()) {
++      LongDoubleWidth = LongDoubleAlign = 64;
++      LongDoubleFormat = &llvm::APFloat::IEEEdouble();
++      WCharType = UnsignedShort;
++      SizeType = UnsignedInt;
++      PtrDiffType = SignedInt;
++      IntPtrType = SignedInt;
++    }
++
+     // PPC32 supports atomics up to 4 bytes.
+     MaxAtomicPromoteWidth = MaxAtomicInlineWidth = 32;
+   }
+ 
+   BuiltinVaListKind getBuiltinVaListKind() const override {
++    if (getTriple().isXbox360())
++      return TargetInfo::CharPtrBuiltinVaList;
+     // This is the ELF definition
+     return TargetInfo::PowerABIBuiltinVaList;
+   }
+diff --git a/clang/lib/CodeGen/Targets/PPC.cpp b/clang/lib/CodeGen/Targets/PPC.cpp
+index 989e46f4b..3ab3c3345 100644
+--- a/clang/lib/CodeGen/Targets/PPC.cpp
++++ b/clang/lib/CodeGen/Targets/PPC.cpp
+@@ -322,6 +322,47 @@ void AIXTargetCodeGenInfo::setTargetAttributes(
+   }
+ }
+ 
++// Xbox uses PPC32 pointers with eight-byte argument slots and native i64.
++namespace {
++class XboxABIInfo : public DefaultABIInfo {
++public:
++  explicit XboxABIInfo(CodeGenTypes &CGT) : DefaultABIInfo(CGT) {}
++  ABIArgInfo classifyXbox(QualType Ty, bool Return) const {
++    if (Ty->isVoidType())
++      return ABIArgInfo::getIgnore();
++    if (!isAggregateTypeForABI(Ty))
++      // XDK callees extend byte/short arguments themselves. Do not assert
++      // caller-provided signext/zeroext for subword parameters.
++      return ABIArgInfo::getDirect();
++    if (CGCXXABI::RecordArgABI RAA = getRecordArgABI(Ty, getCXXABI()))
++      return getNaturalAlignIndirect(Ty, RAA == CGCXXABI::RAA_DirectInMemory);
++    uint64_t Bits = getContext().getTypeSize(Ty);
++    if (!Bits)
++      return ABIArgInfo::getIgnore();
++    if (Return) {
++      if (Bits == 8 || Bits == 16 || Bits == 32 || Bits == 64)
++        return ABIArgInfo::getDirect(llvm::IntegerType::get(getVMContext(), Bits));
++      return getNaturalAlignIndirect(Ty);
++    }
++    // By-value records are left-justified in successive eight-byte lanes.
++    return ABIArgInfo::getDirect(llvm::ArrayType::get(
++        llvm::Type::getInt64Ty(getVMContext()), (Bits + 63) / 64));
++  }
++  void computeInfo(CGFunctionInfo &FI) const override {
++    if (!getCXXABI().classifyReturnType(FI))
++      FI.getReturnInfo() = classifyXbox(FI.getReturnType(), true);
++    for (auto &A : FI.arguments())
++      A.info = classifyXbox(A.type, false);
++  }
++  RValue EmitVAArg(CodeGenFunction &CGF, Address List, QualType Ty,
++                  AggValueSlot Slot) const override {
++    auto TI = getContext().getTypeInfoInChars(Ty);
++    return emitVoidPtrVAArg(CGF, List, Ty, false, TI,
++                           CharUnits::fromQuantity(8), false, Slot);
++  }
++};
++}
++
+ // PowerPC-32
+ namespace {
+ /// PPC32_SVR4_ABIInfo - The 32-bit PowerPC ELF (SVR4) ABI information.
+@@ -1034,6 +1075,8 @@ CodeGen::createAIXTargetCodeGenInfo(CodeGenModule &CGM, bool Is64Bit) {
+ 
+ std::unique_ptr<TargetCodeGenInfo>
+ CodeGen::createPPC32TargetCodeGenInfo(CodeGenModule &CGM, bool SoftFloatABI) {
++  if (CGM.getTriple().isXbox360())
++    return std::make_unique<TargetCodeGenInfo>(std::make_unique<XboxABIInfo>(CGM.getTypes()));
+   bool RetSmallStructInRegABI = PPC32TargetCodeGenInfo::isStructReturnInRegABI(
+       CGM.getTriple(), CGM.getCodeGenOpts());
+   return std::make_unique<PPC32TargetCodeGenInfo>(CGM.getTypes(), SoftFloatABI,
+diff --git a/llvm/lib/MC/WinCOFFObjectWriter.cpp b/llvm/lib/MC/WinCOFFObjectWriter.cpp
+index 604c0e18d..cf60a5fa5 100644
+--- a/llvm/lib/MC/WinCOFFObjectWriter.cpp
++++ b/llvm/lib/MC/WinCOFFObjectWriter.cpp
+@@ -927,6 +927,23 @@ void WinCOFFWriter::recordRelocation(MCAssembler &Asm,
+   Reloc.Data.Type = OWriter.TargetObjectWriter->getRelocType(
+       Asm.getContext(), Target, Fixup, SymB, Asm.getBackend());
+ 
++  uint32_t XboxPairAddend = 0;
++  if (Header.Machine == COFF::IMAGE_FILE_MACHINE_XBOX360) {
++    if (Reloc.Data.Type == COFF::IMAGE_REL_PPC_REFHI) {
++      // XDK REFHI adds HA(symbol + signed low-half PAIR). Split the
++      // full addend between the instruction and PAIR, including carries.
++      if (Target.getAccessVariant() == MCSymbolRefExpr::VK_PPC_HI) {
++        XboxPairAddend = uint32_t((FixedValue & 0xffff) - 0x8000);
++        FixedValue = (FixedValue >> 16) & 0xffff;
++      } else {
++        XboxPairAddend = uint32_t(int32_t(int16_t(FixedValue & 0xffff)));
++        FixedValue = ((FixedValue + 0x8000) >> 16) & 0xffff;
++      }
++    } else if (Reloc.Data.Type == COFF::IMAGE_REL_PPC_REFLO) {
++      FixedValue &= 0xffff;
++    }
++  }
++
+   // XDK PPC COFF REL24/REL14 addends include the negative section-relative
+   // relocation site. Without it, link.exe adds the site offset twice.
+   // Keep absolute branch fixups out of this adjustment.
+@@ -1011,6 +1028,7 @@ void WinCOFFWriter::recordRelocation(MCAssembler &Asm,
+       // be followed by IMAGE_REL_PPC_PAIR
+       auto RelocPair = Reloc;
+       RelocPair.Data.Type = COFF::IMAGE_REL_PPC_PAIR;
++      RelocPair.Data.SymbolTableIndex = XboxPairAddend;
+       Sec->Relocations.push_back(RelocPair);
+     }
+   }
+diff --git a/llvm/lib/Target/PowerPC/MCTargetDesc/PPCAsmBackend.cpp b/llvm/lib/Target/PowerPC/MCTargetDesc/PPCAsmBackend.cpp
+index 2f77acee6..4bd4cb2aa 100644
+--- a/llvm/lib/Target/PowerPC/MCTargetDesc/PPCAsmBackend.cpp
++++ b/llvm/lib/Target/PowerPC/MCTargetDesc/PPCAsmBackend.cpp
+@@ -151,6 +151,13 @@ public:
+     unsigned Offset = Fixup.getOffset();
+     unsigned NumBytes = getFixupKindNumBytes(Kind);
+ 
++    // Xbox COFF relocations name the instruction start, while the immediate
++    // occupies its last two bytes in big-endian encoding.
++    if (TT.isXbox360() &&
++        (Kind == PPC::fixup_ppc_half16 || Kind == PPC::fixup_ppc_half16ds ||
++         Kind == PPC::fixup_ppc_half16dq))
++      Offset += 2;
++
+     // For each byte of the fragment that the fixup touches, mask in the bits
+     // from the fixup value. The Value has been "split up" into the appropriate
+     // bitfields above.
+diff --git a/llvm/lib/Target/PowerPC/PPCFrameLowering.cpp b/llvm/lib/Target/PowerPC/PPCFrameLowering.cpp
+index 12741aa14..652ca93b2 100644
+--- a/llvm/lib/Target/PowerPC/PPCFrameLowering.cpp
++++ b/llvm/lib/Target/PowerPC/PPCFrameLowering.cpp
+@@ -48,6 +48,13 @@ static bool usesXboxXdkFrame(const PPCSubtarget &STI) {
+   return XboxXdkFrame && STI.getTargetTriple().isXbox360() && !STI.isPPC64();
+ }
+ 
++static Register xboxWideReg(const PPCSubtarget &STI, Register Reg) {
++  if (!usesXboxXdkFrame(STI) || !PPC::GPRCRegClass.contains(Reg))
++    return Reg;
++  return STI.getRegisterInfo()->getMatchingSuperReg(
++      Reg, PPC::sub_32, &PPC::G8RCRegClass);
++}
++
+ static int64_t computeReturnSaveOffset(const PPCSubtarget &STI) {
+   if (usesXboxXdkFrame(STI))
+     return -8;
+@@ -64,6 +71,8 @@ static unsigned computeTOCSaveOffset(const PPCSubtarget &STI) {
+ }
+ 
+ static unsigned computeFramePointerSaveOffset(const PPCSubtarget &STI) {
++  if (usesXboxXdkFrame(STI))
++    return -8U;
+   // First slot in the general register save area.
+   return STI.isPPC64() ? -8U : -4U;
+ }
+@@ -81,6 +90,8 @@ static unsigned computeLinkageSize(const PPCSubtarget &STI) {
+ }
+ 
+ static unsigned computeBasePointerSaveOffset(const PPCSubtarget &STI) {
++  if (usesXboxXdkFrame(STI))
++    return -16U;
+   // Third slot in the general purpose register save area.
+   if (STI.is32BitELFABI() && STI.getTargetMachine().isPositionIndependent())
+     return -12U;
+@@ -242,7 +253,7 @@ const PPCFrameLowering::SpillSlot *PPCFrameLowering::getCalleeSavedSpillSlots(
+   static const SpillSlot AIXOffsets64[] = {
+       CALLEE_SAVED_FPRS, CALLEE_SAVED_GPRS64, CALLEE_SAVED_VRS};
+ 
+-  if (Subtarget.is64BitELFABI()) {
++  if (Subtarget.is64BitELFABI() || usesXboxXdkFrame(Subtarget)) {
+     NumEntries = std::size(ELFOffsets64);
+     return ELFOffsets64;
+   }
+@@ -836,8 +847,8 @@ void PPCFrameLowering::emitPrologue(MachineFunction &MF,
+ 
+   if (HasRedZone) {
+     if (HasFP)
+-      BuildMI(MBB, MBBI, dl, StoreInst)
+-        .addReg(FPReg)
++      BuildMI(MBB, MBBI, dl, usesXboxXdkFrame(Subtarget) ? TII.get(PPC::STD) : StoreInst)
++        .addReg(xboxWideReg(Subtarget, FPReg))
+         .addImm(FPOffset)
+         .addReg(SPReg);
+     if (FI->usesPICBase())
+@@ -846,8 +857,8 @@ void PPCFrameLowering::emitPrologue(MachineFunction &MF,
+         .addImm(PBPOffset)
+         .addReg(SPReg);
+     if (HasBP)
+-      BuildMI(MBB, MBBI, dl, StoreInst)
+-        .addReg(BPReg)
++      BuildMI(MBB, MBBI, dl, usesXboxXdkFrame(Subtarget) ? TII.get(PPC::STD) : StoreInst)
++        .addReg(xboxWideReg(Subtarget, BPReg))
+         .addImm(BPOffset)
+         .addReg(SPReg);
+   }
+@@ -1031,8 +1042,8 @@ void PPCFrameLowering::emitPrologue(MachineFunction &MF,
+             .addImm(FPOffset-LastOffset);
+           LastOffset = FPOffset;
+           // Store FP into *R0.
+-          BuildMI(MBB, MBBI, dl, TII.get(PPC::STWX))
+-            .addReg(FPReg, RegState::Kill)  // Save FP.
++          BuildMI(MBB, MBBI, dl, TII.get(usesXboxXdkFrame(Subtarget) ? PPC::STDX : PPC::STWX))
++            .addReg(xboxWideReg(Subtarget, FPReg), RegState::Kill)  // Save FP.
+             .addReg(PPC::ZERO)
+             .addReg(ScratchReg);  // This will be the index (R0 is ok here).
+         }
+@@ -1053,8 +1064,8 @@ void PPCFrameLowering::emitPrologue(MachineFunction &MF,
+             .addReg(ScratchReg)
+             .addImm(BPOffset-LastOffset);
+           LastOffset = BPOffset;
+-          BuildMI(MBB, MBBI, dl, TII.get(PPC::STWX))
+-            .addReg(BPReg, RegState::Kill)  // Save BP.
++          BuildMI(MBB, MBBI, dl, TII.get(usesXboxXdkFrame(Subtarget) ? PPC::STDX : PPC::STWX))
++            .addReg(xboxWideReg(Subtarget, BPReg), RegState::Kill)  // Save BP.
+             .addReg(PPC::ZERO)
+             .addReg(ScratchReg);  // This will be the index (R0 is ok here).
+           // BP = R0-LastOffset
+@@ -1069,8 +1080,8 @@ void PPCFrameLowering::emitPrologue(MachineFunction &MF,
+         // Now that the stack frame has been allocated, save all the necessary
+         // registers using ScratchReg as the base address.
+         if (HasFP)
+-          BuildMI(MBB, MBBI, dl, StoreInst)
+-            .addReg(FPReg)
++          BuildMI(MBB, MBBI, dl, usesXboxXdkFrame(Subtarget) ? TII.get(PPC::STD) : StoreInst)
++            .addReg(xboxWideReg(Subtarget, FPReg))
+             .addImm(FPOffset)
+             .addReg(ScratchReg);
+         if (FI->usesPICBase())
+@@ -1079,8 +1090,8 @@ void PPCFrameLowering::emitPrologue(MachineFunction &MF,
+             .addImm(PBPOffset)
+             .addReg(ScratchReg);
+         if (HasBP) {
+-          BuildMI(MBB, MBBI, dl, StoreInst)
+-            .addReg(BPReg)
++          BuildMI(MBB, MBBI, dl, usesXboxXdkFrame(Subtarget) ? TII.get(PPC::STD) : StoreInst)
++            .addReg(xboxWideReg(Subtarget, BPReg))
+             .addImm(BPOffset)
+             .addReg(ScratchReg);
+           BuildMI(MBB, MBBI, dl, OrInst, BPReg)
+@@ -1094,8 +1105,8 @@ void PPCFrameLowering::emitPrologue(MachineFunction &MF,
+       // Since the SPReg has been decreased by FrameSize, add it back to each
+       // offset.
+       if (HasFP)
+-        BuildMI(MBB, MBBI, dl, StoreInst)
+-          .addReg(FPReg)
++        BuildMI(MBB, MBBI, dl, usesXboxXdkFrame(Subtarget) ? TII.get(PPC::STD) : StoreInst)
++          .addReg(xboxWideReg(Subtarget, FPReg))
+           .addImm(FrameSize + FPOffset)
+           .addReg(SPReg);
+       if (FI->usesPICBase())
+@@ -1104,8 +1115,8 @@ void PPCFrameLowering::emitPrologue(MachineFunction &MF,
+           .addImm(FrameSize + PBPOffset)
+           .addReg(SPReg);
+       if (HasBP) {
+-        BuildMI(MBB, MBBI, dl, StoreInst)
+-          .addReg(BPReg)
++        BuildMI(MBB, MBBI, dl, usesXboxXdkFrame(Subtarget) ? TII.get(PPC::STD) : StoreInst)
++          .addReg(xboxWideReg(Subtarget, BPReg))
+           .addImm(FrameSize + BPOffset)
+           .addReg(SPReg);
+         BuildMI(MBB, MBBI, dl, TII.get(PPC::ADDI), BPReg)
+@@ -1771,9 +1782,9 @@ void PPCFrameLowering::emitEpilogue(MachineFunction &MF,
+       if (!HasRedZone) {
+         // If FP is not saved, copy it to ScratchReg.
+         if (!HasFP)
+-          BuildMI(MBB, MBBI, dl, OrInst, ScratchReg)
+-            .addReg(FPReg)
+-            .addReg(FPReg);
++          BuildMI(MBB, MBBI, dl, usesXboxXdkFrame(Subtarget) ? TII.get(PPC::OR8) : OrInst, xboxWideReg(Subtarget, ScratchReg))
++            .addReg(xboxWideReg(Subtarget, FPReg))
++            .addReg(xboxWideReg(Subtarget, FPReg));
+         RBReg = FPReg;
+       }
+       BuildMI(MBB, StackUpdateLoc, dl, LoadInst, RBReg)
+@@ -1823,11 +1834,11 @@ void PPCFrameLowering::emitEpilogue(MachineFunction &MF,
+     // If there is red zone, restore FP directly, since SP has already been
+     // restored. Otherwise, restore the value of FP into ScratchReg.
+     if (HasRedZone || RBReg == SPReg)
+-      BuildMI(MBB, MBBI, dl, LoadInst, FPReg)
++      BuildMI(MBB, MBBI, dl, usesXboxXdkFrame(Subtarget) ? TII.get(PPC::LD) : LoadInst, xboxWideReg(Subtarget, FPReg))
+         .addImm(FPOffset)
+         .addReg(SPReg);
+     else
+-      BuildMI(MBB, MBBI, dl, LoadInst, ScratchReg)
++      BuildMI(MBB, MBBI, dl, usesXboxXdkFrame(Subtarget) ? TII.get(PPC::LD) : LoadInst, xboxWideReg(Subtarget, ScratchReg))
+         .addImm(FPOffset)
+         .addReg(RBReg);
+   }
+@@ -1838,7 +1849,7 @@ void PPCFrameLowering::emitEpilogue(MachineFunction &MF,
+       .addReg(RBReg);
+ 
+   if (HasBP)
+-    BuildMI(MBB, MBBI, dl, LoadInst, BPReg)
++    BuildMI(MBB, MBBI, dl, usesXboxXdkFrame(Subtarget) ? TII.get(PPC::LD) : LoadInst, xboxWideReg(Subtarget, BPReg))
+       .addImm(BPOffset)
+       .addReg(RBReg);
+ 
+@@ -1858,9 +1869,9 @@ void PPCFrameLowering::emitEpilogue(MachineFunction &MF,
+ 
+     assert(RBReg != ScratchReg && "Should be using FP or SP as base register");
+     if (RBReg == FPReg)
+-      BuildMI(MBB, MBBI, dl, OrInst, FPReg)
+-        .addReg(ScratchReg)
+-        .addReg(ScratchReg);
++      BuildMI(MBB, MBBI, dl, usesXboxXdkFrame(Subtarget) ? TII.get(PPC::OR8) : OrInst, xboxWideReg(Subtarget, FPReg))
++        .addReg(xboxWideReg(Subtarget, ScratchReg))
++        .addReg(xboxWideReg(Subtarget, ScratchReg));
+ 
+     // Now load the LR from the caller's stack frame.
+     if (MustSaveLR && !LoadedLR)
+@@ -2020,7 +2031,7 @@ void PPCFrameLowering::determineCalleeSaves(MachineFunction &MF,
+     // Find out what the fix offset of the frame pointer save area.
+     int FPOffset = getFramePointerSaveOffset();
+     // Allocate the frame index for frame pointer save area.
+-    FPSI = MFI.CreateFixedObject(isPPC64? 8 : 4, FPOffset, true);
++    FPSI = MFI.CreateFixedObject((isPPC64 || usesXboxXdkFrame(Subtarget)) ? 8 : 4, FPOffset, true);
+     // Save the result.
+     FI->setFramePointerSaveIndex(FPSI);
+   }
+@@ -2029,7 +2040,7 @@ void PPCFrameLowering::determineCalleeSaves(MachineFunction &MF,
+   if (!BPSI && RegInfo->hasBasePointer(MF)) {
+     int BPOffset = getBasePointerSaveOffset();
+     // Allocate the frame index for the base pointer save area.
+-    BPSI = MFI.CreateFixedObject(isPPC64? 8 : 4, BPOffset, true);
++    BPSI = MFI.CreateFixedObject((isPPC64 || usesXboxXdkFrame(Subtarget)) ? 8 : 4, BPOffset, true);
+     // Save the result.
+     FI->setBasePointerSaveIndex(BPSI);
+   }
+@@ -2262,7 +2273,7 @@ void PPCFrameLowering::processFunctionBeforeFrameFinalized(MachineFunction &MF,
+       std::min<unsigned>(TRI->getEncodingValue(MinGPR),
+                          TRI->getEncodingValue(MinG8R));
+ 
+-    const unsigned GPRegSize = Subtarget.isPPC64() ? 8 : 4;
++    const unsigned GPRegSize = (Subtarget.isPPC64() || usesXboxXdkFrame(Subtarget)) ? 8 : 4;
+     LowerBound -= (31 - MinReg + 1) * GPRegSize;
+   }
+ 
+@@ -2361,6 +2372,14 @@ bool PPCFrameLowering::assignCalleeSavedSpillSlots(
+   const MCPhysReg *CSRegs = RegInfo->getCalleeSavedRegs(&MF);
+   const MachineRegisterInfo &MRI = MF.getRegInfo();
+ 
++  // Xenon has 32-bit pointers but the caller owns all 64 bits of nonvolatile
++  // GPRs. Promote the CSI register BEFORE generic spill-slot allocation so
++  // both slot size and emitted spill/reload instructions become 64-bit.
++  if (usesXboxXdkFrame(Subtarget))
++    for (auto &CS : CSI)
++      if (PPC::GPRCRegClass.contains(CS.getReg()))
++        CS = CalleeSavedInfo(xboxWideReg(Subtarget, CS.getReg()));
++
+   if (Subtarget.hasSPE()) {
+     // In case of SPE we only have SuperRegs and CRs
+     // in our CalleSaveInfo vector.
+diff --git a/llvm/lib/Target/PowerPC/PPCISelLowering.cpp b/llvm/lib/Target/PowerPC/PPCISelLowering.cpp
+index 0418154ce..3c708c15e 100644
+--- a/llvm/lib/Target/PowerPC/PPCISelLowering.cpp
++++ b/llvm/lib/Target/PowerPC/PPCISelLowering.cpp
+@@ -102,6 +102,13 @@ using namespace llvm;
+ 
+ #define DEBUG_TYPE "ppc-lowering"
+ 
++static cl::opt<bool> XboxXdkABI(
++    "ppc-xbox-xdk-abi", cl::Hidden, cl::init(false),
++    cl::desc("Use experimental XDK scalar calling convention on Xbox PPC32"));
++static bool usesXboxABI(const PPCSubtarget &ST) {
++  return XboxXdkABI && ST.getTargetTriple().isXbox360() && !ST.isPPC64();
++}
++
+ static cl::opt<bool> DisableP10StoreForward(
+     "disable-p10-store-forward",
+     cl::desc("disable P10 store forward-friendly conversion"), cl::Hidden,
+@@ -3373,6 +3380,8 @@ SDValue PPCTargetLowering::LowerBlockAddress(SDValue Op,
+ 
+ SDValue PPCTargetLowering::LowerGlobalTLSAddress(SDValue Op,
+                                               SelectionDAG &DAG) const {
++  if (usesXboxABI(Subtarget) && !DAG.getTarget().useEmulatedTLS())
++    report_fatal_error("Native Xbox TLS ABI is unavailable; use -femulated-tls and a local emutls runtime");
+   if (Subtarget.isAIXABI())
+     return LowerGlobalTLSAddressAIX(Op, DAG);
+ 
+@@ -4037,7 +4046,7 @@ SDValue PPCTargetLowering::LowerVASTART(SDValue Op, SelectionDAG &DAG) const {
+ 
+   SDLoc dl(Op);
+ 
+-  if (Subtarget.isPPC64() || Subtarget.isAIXABI()) {
++  if (usesXboxABI(Subtarget) || Subtarget.isPPC64() || Subtarget.isAIXABI()) {
+     // vastart just stores the address of the VarArgsFrameIndex slot into the
+     // memory location argument.
+     SDValue FR = DAG.getFrameIndex(FuncInfo->getVarArgsFrameIndex(), PtrVT);
+@@ -4248,6 +4257,56 @@ SDValue PPCTargetLowering::LowerFormalArguments(
+                                      InVals);
+ }
+ 
++// One eight-byte home slot per scalar/aggregate lane; FP arguments consume
++// positional slots while FPR numbering advances independently (XDK oracle).
++static bool xboxFixedArg(const ISD::InputArg &) { return true; }
++static bool xboxFixedArg(const ISD::OutputArg &A) { return A.IsFixed; }
++
++template <class Arg>
++static void assignXboxArguments(const PPCSubtarget &ST, CallingConv::ID CC,
++                                bool IsVarArg, const SmallVectorImpl<Arg> &Args,
++                                SmallVectorImpl<CCValAssign> &Locs,
++                                CCState &State) {
++  if ((CC != CallingConv::C && CC != CallingConv::Fast) || !ST.use64BitRegs())
++    report_fatal_error("XDK ABI requires C/fast calling convention and +64bitregs");
++  static const MCPhysReg GP[] = {PPC::R3,PPC::R4,PPC::R5,PPC::R6,
++                                 PPC::R7,PPC::R8,PPC::R9,PPC::R10};
++  static const MCPhysReg GX[] = {PPC::X3,PPC::X4,PPC::X5,PPC::X6,
++                                 PPC::X7,PPC::X8,PPC::X9,PPC::X10};
++  static const MCPhysReg FP[] = {PPC::F1,PPC::F2,PPC::F3,PPC::F4,PPC::F5,
++      PPC::F6,PPC::F7,PPC::F8,PPC::F9,PPC::F10,PPC::F11,PPC::F12,PPC::F13};
++  unsigned F = 0;
++  for (unsigned I = 0; I < Args.size(); ++I) {
++    const auto &A = Args[I];
++    MVT VT = A.VT;
++    if (A.Flags.isByVal() || A.Flags.isNest() || A.Flags.isInAlloca() ||
++        (VT != MVT::i1 && VT != MVT::i32 && VT != MVT::i64 &&
++         VT != MVT::f32 && VT != MVT::f64))
++      report_fatal_error("Unsupported XDK ABI argument; refusing SVR4 fallback");
++    MVT LocVT = VT == MVT::i1 ? MVT::i32 : VT;
++    bool FloatInGP = IsVarArg && !xboxFixedArg(A) && VT.isFloatingPoint();
++    if (FloatInGP)
++      LocVT = VT == MVT::f64 ? MVT::i64 : MVT::i32;
++    unsigned Reg = 0;
++    if (VT.isFloatingPoint() && !FloatInGP && F < std::size(FP))
++      Reg = FP[F++];
++    else if ((!VT.isFloatingPoint() || FloatInGP) && I < std::size(GP))
++      Reg = LocVT == MVT::i64 ? GX[I] : GP[I];
++    if (Reg) {
++      State.AllocateReg(Reg);
++      Locs.push_back(CCValAssign::getReg(I, VT, Reg, LocVT,
++          FloatInGP ? CCValAssign::BCvt : CCValAssign::Full));
++    } else {
++      unsigned Offset = 16 + 8 * I + (LocVT.getSizeInBits() == 32 ? 4 : 0);
++      Locs.push_back(CCValAssign::getMem(I, VT, Offset, LocVT,
++          FloatInGP ? CCValAssign::BCvt : CCValAssign::Full));
++    }
++  }
++  unsigned Required = std::max(96U, 16U + 8U * unsigned(Args.size()));
++  if (Required > State.getStackSize())
++    State.AllocateStack(Required - State.getStackSize(), Align(8));
++}
++
+ // Experimental, deliberately narrow XDK interop switch. This adjusts only
+ // overflow slots of homogeneous, unsplit i32 C signatures. It is NOT a full
+ // Xbox ABI (callee-saved GPR width, varargs and mixed signatures remain open).
+@@ -4343,8 +4402,12 @@ SDValue PPCTargetLowering::LowerFormalArguments_32SVR4(
+   if (useSoftFloat())
+     CCInfo.PreAnalyzeFormalArguments(Ins);
+ 
+-  CCInfo.AnalyzeFormalArguments(Ins, CC_PPC32_SVR4);
+-  adjustXboxI32Stack(Subtarget, CallConv, isVarArg, Ins, ArgLocs, CCInfo);
++  if (usesXboxABI(Subtarget))
++    assignXboxArguments(Subtarget, CallConv, isVarArg, Ins, ArgLocs, CCInfo);
++  else {
++    CCInfo.AnalyzeFormalArguments(Ins, CC_PPC32_SVR4);
++    adjustXboxI32Stack(Subtarget, CallConv, isVarArg, Ins, ArgLocs, CCInfo);
++  }
+   CCInfo.clearWasPPCF128();
+ 
+   for (unsigned i = 0, e = ArgLocs.size(); i != e; ++i) {
+@@ -4362,6 +4425,9 @@ SDValue PPCTargetLowering::LowerFormalArguments_32SVR4(
+         case MVT::i32:
+           RC = &PPC::GPRCRegClass;
+           break;
++        case MVT::i64:
++          RC = &PPC::G8RCRegClass;
++          break;
+         case MVT::f32:
+           if (Subtarget.hasP8Vector())
+             RC = &PPC::VSSRCRegClass;
+@@ -4435,6 +4501,15 @@ SDValue PPCTargetLowering::LowerFormalArguments_32SVR4(
+     }
+   }
+ 
++  if (usesXboxABI(Subtarget)) {
++    for (unsigned I = 0; I < Ins.size(); ++I)
++      if (Ins[I].Flags.isSRet()) {
++        Register R = MF.getRegInfo().createVirtualRegister(&PPC::GPRCRegClass);
++        FuncInfo->setXboxSRetReturnReg(R);
++        Chain = DAG.getCopyToReg(Chain, dl, R, InVals[I]);
++      }
++  }
++
+   // Assign locations to all of the incoming aggregate by value arguments.
+   // Aggregates passed by value are stored in the local variable space of the
+   // caller's stack frame, right above the parameter list area.
+@@ -4463,7 +4538,20 @@ SDValue PPCTargetLowering::LowerFormalArguments_32SVR4(
+ 
+   // If the function takes variable number of arguments, make a frame index for
+   // the start of the first vararg value... for expansion of llvm.va_start.
+-  if (isVarArg) {
++  if (isVarArg && usesXboxABI(Subtarget)) {
++    static const MCPhysReg GX[] = {PPC::X3,PPC::X4,PPC::X5,PPC::X6,
++                                   PPC::X7,PPC::X8,PPC::X9,PPC::X10};
++    unsigned First = Ins.size();
++    FuncInfo->setVarArgsFrameIndex(
++        MFI.CreateFixedObject(8, 16 + 8 * First, false));
++    for (unsigned I = First; I < std::size(GX); ++I) {
++      int FI = MFI.CreateFixedObject(8, 16 + 8 * I, false);
++      Register VReg = MF.addLiveIn(GX[I], &PPC::G8RCRegClass);
++      SDValue Value = DAG.getCopyFromReg(Chain, dl, VReg, MVT::i64);
++      MemOps.push_back(DAG.getStore(Value.getValue(1), dl, Value,
++          DAG.getFrameIndex(FI, PtrVT), MachinePointerInfo()));
++    }
++  } else if (isVarArg) {
+     static const MCPhysReg GPArgRegs[] = {
+       PPC::R3, PPC::R4, PPC::R5, PPC::R6,
+       PPC::R7, PPC::R8, PPC::R9, PPC::R10,
+@@ -5941,6 +6029,8 @@ bool PPCTargetLowering::isEligibleForTCO(
+     const SmallVectorImpl<ISD::OutputArg> &Outs,
+     const SmallVectorImpl<ISD::InputArg> &Ins, const Function *CallerFunc,
+     bool isCalleeExternalSymbol) const {
++  if (usesXboxABI(Subtarget))
++    return false; // XDK tail-call frame reuse is not part of this implementation.
+   if (Subtarget.useLongCalls() && !(CB && CB->isMustTailCall()))
+     return false;
+ 
+@@ -6076,7 +6166,9 @@ SDValue PPCTargetLowering::LowerCall_32SVR4(
+   if (useSoftFloat())
+     CCInfo.PreAnalyzeCallOperands(Outs);
+ 
+-  if (IsVarArg) {
++  if (usesXboxABI(Subtarget)) {
++    assignXboxArguments(Subtarget, CallConv, IsVarArg, Outs, ArgLocs, CCInfo);
++  } else if (IsVarArg) {
+     // Handle fixed and variable vector arguments differently.
+     // Fixed vector arguments go into registers as long as registers are
+     // available. Variable vector arguments always go into memory.
+@@ -6203,6 +6295,28 @@ SDValue PPCTargetLowering::LowerCall_32SVR4(
+       Arg = DAG.getNode(Flags.isSExt() ? ISD::SIGN_EXTEND : ISD::ZERO_EXTEND,
+                         dl, MVT::i32, Arg);
+ 
++    if (usesXboxABI(Subtarget) && IsVarArg &&
++        Outs[RealArgIdx].IsFixed && Arg.getValueType().isFloatingPoint()) {
++      // XDK requires fixed FP args in both FPRs and their GPR/home slots
++      // at a variadic call. Non-fixed FP values travel only as integer bits.
++      EVT BitsVT = Arg.getValueType() == MVT::f64 ? MVT::i64 : MVT::i32;
++      SDValue Bits = DAG.getNode(ISD::BITCAST, dl, BitsVT, Arg);
++      static const MCPhysReg GX[] = {PPC::X3,PPC::X4,PPC::X5,PPC::X6,
++                                     PPC::X7,PPC::X8,PPC::X9,PPC::X10};
++      static const MCPhysReg GP[] = {PPC::R3,PPC::R4,PPC::R5,PPC::R6,
++                                     PPC::R7,PPC::R8,PPC::R9,PPC::R10};
++      if (RealArgIdx < 8)
++        RegsToPass.emplace_back(BitsVT == MVT::i64 ? GX[RealArgIdx] : GP[RealArgIdx], Bits);
++      else {
++        unsigned Offset = 16 + 8 * RealArgIdx + (BitsVT == MVT::i32 ? 4 : 0);
++        SDValue Address = DAG.getNode(ISD::ADD, dl, MVT::i32, StackPtr,
++                                      DAG.getIntPtrConstant(Offset, dl));
++        MemOpChains.push_back(DAG.getStore(Chain, dl, Bits, Address, MachinePointerInfo()));
++      }
++    }
++    if (usesXboxABI(Subtarget) && VA.getLocInfo() == CCValAssign::BCvt)
++      Arg = DAG.getNode(ISD::BITCAST, dl, VA.getLocVT(), Arg);
++
+     if (VA.isRegLoc()) {
+       seenFloatArg |= VA.getLocVT().isFloatingPoint();
+       // Put argument in a physical register.
+@@ -7982,6 +8096,16 @@ PPCTargetLowering::LowerReturn(SDValue Chain, CallingConv::ID CallConv,
+     RetOps.push_back(DAG.getRegister(VA.getLocReg(), VA.getLocVT()));
+   }
+ 
++  if (usesXboxABI(Subtarget)) {
++    Register R = DAG.getMachineFunction().getInfo<PPCFunctionInfo>()->getXboxSRetReturnReg();
++    if (R) {
++      SDValue Ptr = DAG.getCopyFromReg(Chain, dl, R, MVT::i32);
++      Chain = DAG.getCopyToReg(Chain, dl, PPC::R3, Ptr, Glue);
++      Glue = Chain.getValue(1);
++      RetOps.push_back(DAG.getRegister(PPC::R3, MVT::i32));
++    }
++  }
++
+   RetOps[0] = Chain;  // Update chain.
+ 
+   // Add the glue if we have it.
+@@ -8074,7 +8198,7 @@ PPCTargetLowering::getFramePointerFrameIndex(SelectionDAG & DAG) const {
+     // Find out what the fix offset of the frame pointer save area.
+     int FPOffset = Subtarget.getFrameLowering()->getFramePointerSaveOffset();
+     // Allocate the frame index for frame pointer save area.
+-    FPSI = MF.getFrameInfo().CreateFixedObject(isPPC64? 8 : 4, FPOffset, true);
++    FPSI = MF.getFrameInfo().CreateFixedObject((isPPC64 || usesXboxABI(Subtarget)) ? 8 : 4, FPOffset, true);
+     // Save the result.
+     FI->setFramePointerSaveIndex(FPSI);
+   }
+diff --git a/llvm/lib/Target/PowerPC/PPCMachineFunctionInfo.h b/llvm/lib/Target/PowerPC/PPCMachineFunctionInfo.h
+index b7d14da05..f208a071f 100644
+--- a/llvm/lib/Target/PowerPC/PPCMachineFunctionInfo.h
++++ b/llvm/lib/Target/PowerPC/PPCMachineFunctionInfo.h
+@@ -44,6 +44,7 @@ private:
+   /// ReturnAddrSaveIndex - Frame index of where the return address is stored.
+   ///
+   int ReturnAddrSaveIndex = 0;
++  Register XboxSRetReturnReg;
+ 
+   /// Frame index where the old base pointer is stored.
+   int BasePointerSaveIndex = 0;
+@@ -156,6 +157,8 @@ private:
+   bool AIXFuncTLSModelOptInitDone = false;
+ 
+ public:
++  Register getXboxSRetReturnReg() const { return XboxSRetReturnReg; }
++  void setXboxSRetReturnReg(Register R) { XboxSRetReturnReg = R; }
+   explicit PPCFunctionInfo(const Function &F, const TargetSubtargetInfo *STI);
+ 
+   MachineFunctionInfo *

@@ -1,0 +1,19 @@
+--- a/Source/WTF/wtf/PlatformOS.h
++++ b/Source/WTF/wtf/PlatformOS.h
+@@ -126,8 +126,14 @@
+ #define WTF_OS_QNX 1
+ #endif
+ 
+-/* OS(WINDOWS) - Any version of Windows */
+-#if defined(WIN32) || defined(_WIN32)
++/* OS(XBOX360) - Xbox 360 title environment. XDK/Clang also define _WIN32,
++   so Xbox must be identified before and excluded from desktop Windows. */
++#if defined(_XBOX)
++#define WTF_OS_XBOX360 1
++#endif
++
++/* OS(WINDOWS) - Desktop Windows, excluding Xbox 360 title code. */
++#if (defined(WIN32) || defined(_WIN32)) && !OS(XBOX360)
+ #define WTF_OS_WINDOWS 1
+ #endif
+ 

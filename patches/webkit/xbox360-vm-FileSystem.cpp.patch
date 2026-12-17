@@ -1,0 +1,31 @@
+--- a/Source/WTF/wtf/FileSystem.cpp
++++ b/Source/WTF/wtf/FileSystem.cpp
+@@ -40,7 +40,7 @@
+ #include <wtf/text/ParsingUtilities.h>
+ #include <wtf/text/StringBuilder.h>
+ 
+-#if !OS(WINDOWS)
++#if OS(UNIX)
+ #include <fcntl.h>
+ #include <sys/mman.h>
+ #include <sys/param.h>
+@@ -372,6 +372,11 @@
+ 
+ void finalizeMappedFileData(MappedFileData& mappedFileData, size_t bytesSize)
+ {
++#if OS(XBOX360)
++    UNUSED_PARAM(mappedFileData);
++    UNUSED_PARAM(bytesSize);
++    RELEASE_ASSERT_NOT_REACHED(); // Shared file mappings are not supported by the Xbox backend.
++#else
+     auto* map = mappedFileData.mutableSpan().data();
+ #if OS(WINDOWS)
+     DWORD oldProtection;
+@@ -383,6 +388,7 @@
+ 
+     // Flush (asynchronously) to file, turning this into clean memory.
+     msync(map, bytesSize, MS_ASYNC);
++#endif
+ #endif
+ }
+ 

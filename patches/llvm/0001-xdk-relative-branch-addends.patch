@@ -1,0 +1,30 @@
+diff --git a/llvm/lib/MC/WinCOFFObjectWriter.cpp b/llvm/lib/MC/WinCOFFObjectWriter.cpp
+index bedcec0b5..604c0e18d 100644
+--- a/llvm/lib/MC/WinCOFFObjectWriter.cpp
++++ b/llvm/lib/MC/WinCOFFObjectWriter.cpp
+@@ -19,6 +19,8 @@
+ #include "llvm/ADT/Twine.h"
+ #include "llvm/BinaryFormat/COFF.h"
+ #include "llvm/MC/MCAssembler.h"
++#include "llvm/MC/MCAsmBackend.h"
++#include "llvm/MC/MCFixupKindInfo.h"
+ #include "llvm/MC/MCContext.h"
+ #include "llvm/MC/MCExpr.h"
+ #include "llvm/MC/MCFixup.h"
+@@ -925,6 +927,16 @@ void WinCOFFWriter::recordRelocation(MCAssembler &Asm,
+   Reloc.Data.Type = OWriter.TargetObjectWriter->getRelocType(
+       Asm.getContext(), Target, Fixup, SymB, Asm.getBackend());
+ 
++  // XDK PPC COFF REL24/REL14 addends include the negative section-relative
++  // relocation site. Without it, link.exe adds the site offset twice.
++  // Keep absolute branch fixups out of this adjustment.
++  if (Header.Machine == COFF::IMAGE_FILE_MACHINE_XBOX360 &&
++      (Reloc.Data.Type == COFF::IMAGE_REL_PPC_REL24 ||
++       Reloc.Data.Type == COFF::IMAGE_REL_PPC_REL14) &&
++      (Asm.getBackend().getFixupKindInfo(Fixup.getKind()).Flags &
++       MCFixupKindInfo::FKF_IsPCRel))
++    FixedValue -= Reloc.Data.VirtualAddress;
++
+   // The *_REL32 relocations are relative to the end of the relocation,
+   // not to the start.
+   if ((Header.Machine == COFF::IMAGE_FILE_MACHINE_AMD64 &&

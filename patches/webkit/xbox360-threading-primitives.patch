@@ -1,0 +1,53 @@
+--- a/Source/WTF/wtf/ThreadingPrimitives.h
++++ b/Source/WTF/wtf/ThreadingPrimitives.h
+@@ -60,6 +60,16 @@
+ #if OS(LINUX)
+ using ThreadIdentifier = pid_t;
+ #endif
++#elif OS(XBOX360)
++struct Xbox360ThreadHandle {
++    void* handle;
++    unsigned long id;
++};
++using ThreadIdentifier = unsigned long;
++using PlatformThreadHandle = Xbox360ThreadHandle;
++using PlatformMutex = void*;
++using PlatformCondition = void*;
++using ThreadSpecificKey = unsigned long;
+ #elif OS(WINDOWS)
+ using ThreadIdentifier = uint32_t;
+ using PlatformThreadHandle = HANDLE;
+@@ -86,6 +96,8 @@
+ private:
+ #if USE(PTHREADS)
+     PlatformMutex m_mutex = PTHREAD_MUTEX_INITIALIZER;
++#elif OS(XBOX360)
++    PlatformMutex m_mutex = nullptr;
+ #elif OS(WINDOWS)
+     PlatformMutex m_mutex = SRWLOCK_INIT;
+ #endif
+@@ -109,6 +121,8 @@
+ private:
+ #if USE(PTHREADS)
+     PlatformCondition m_condition = PTHREAD_COND_INITIALIZER;
++#elif OS(XBOX360)
++    PlatformCondition m_condition = nullptr;
+ #elif OS(WINDOWS)
+     PlatformCondition m_condition = CONDITION_VARIABLE_INIT;
+ #endif
+@@ -142,6 +156,15 @@
+     return pthread_getspecific(key);
+ }
+ 
++#elif OS(XBOX360)
++
++static constexpr ThreadSpecificKey InvalidThreadSpecificKey = ULONG_MAX;
++
++WTF_EXPORT_PRIVATE void threadSpecificKeyCreate(ThreadSpecificKey*, void (*destructor)(void*));
++WTF_EXPORT_PRIVATE void threadSpecificKeyDelete(ThreadSpecificKey);
++WTF_EXPORT_PRIVATE void threadSpecificSet(ThreadSpecificKey, void*);
++WTF_EXPORT_PRIVATE void* threadSpecificGet(ThreadSpecificKey);
++
+ #endif
+ 
+ } // namespace WTF
